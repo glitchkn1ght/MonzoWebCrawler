@@ -1,0 +1,22 @@
+﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using MonzoWebCrawler;
+using MonzoWebCrawler.Clients;
+
+var builder = Host.CreateApplicationBuilder();
+
+builder.Services.AddTransient<CrawlService>();
+
+builder.Services.AddHttpClient<CrawlClient>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+}); 
+
+using var host = builder.Build();
+
+var crawler = host.Services.GetRequiredService<CrawlService>();
+
+CancellationTokenSource cts = new CancellationTokenSource();
+
+await crawler.Crawl(
+    new Uri("https://crawlme.monzo.com/"), cts.Token);

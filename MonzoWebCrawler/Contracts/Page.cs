@@ -7,5 +7,5 @@ namespace MonzoWebCrawler.Contracts;
 public record Page
 {
     public required Uri UrlVisited { get; init; }
-    public required IEnumerable<Uri> Links { get; init; }
+    public required HashSet<Uri> Links { get; init; }
 }

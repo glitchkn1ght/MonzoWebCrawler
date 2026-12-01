@@ -17,7 +17,7 @@ public class CrawlClient(ILogger<CrawlClient> logger, HttpClient client)
 
             if (!response.IsSuccessStatusCode)
             {
-                //log
+                //add more error detail
                 return new Error { Code = response.StatusCode.ToString(), Detail = "Request failed" };
             }
 

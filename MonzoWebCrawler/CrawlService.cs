@@ -1,56 +1,53 @@
-﻿using AngleSharp.Html.Dom;
+using AngleSharp.Html.Dom;
 using Microsoft.Extensions.Logging;
 using MonzoWebCrawler.Builders;
-using MonzoWebCrawler.Clients;
-using System.Collections;
 
 namespace MonzoWebCrawler;
 
 //naming things is hard. 
-public class CrawlService(ILogger<CrawlService> logger, CrawlClient crawlClient, LinkRetriever linkRetriever)
+public class CrawlService(ILogger<CrawlService> logger, CrawlBatchProcessor batchProcessor)
 {
     Queue<Uri> pending = new Queue<Uri>();
-    HashSet<Uri> Discovered = new HashSet<Uri>();
+    HashSet<Uri> Discovered = [];
 
     public async Task Crawl(Uri startingUri, CancellationToken cancellationToken)
     {
         try
         {
             pending.Enqueue(startingUri);
-
             Discovered.Add(startingUri);
 
-            while(pending.Count > 0)
+            const int batchSize = 4;
+
+            while (pending.Count > 0)
             {
-                var current = pending.Dequeue();
+                cancellationToken.ThrowIfCancellationRequested();
+                var batch = new List<Uri>(batchSize);
 
-                var htmlResult = await crawlClient.Crawl(current.ToString(), cancellationToken);
-
-                if (!htmlResult.IsSuccess)
+                while (batch.Count < batchSize && pending.Count > 0)
                 {
-                    logger.LogError("Could not retrieve html from uri supplied {uri}", current);
-                    continue;
+                    batch.Add(pending.Dequeue());
                 }
 
-                var pageLinks = await linkRetriever.RetrievePageLinks(current, htmlResult.Value, cancellationToken);
-
-                ProcessLinks(pageLinks);
+                var links = await batchProcessor.ProcessAsync(batch, cancellationToken);
+                ProcessLinks(links);
             }
             Console.WriteLine($"Found {Discovered.Count} distinct pages");
             Console.WriteLine("Results complete");
         }
 
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
-            //log
-            //??
+            logger.LogError(ex, "Crawl failed");
+            throw;
         }
-        Console.ReadLine();
-        //parse
-        //store pages that have been crawled
     }
 
-    public void ProcessLinks(IEnumerable<IHtmlAnchorElement> uniqueLinks)
+    private void ProcessLinks(IEnumerable<IHtmlAnchorElement> uniqueLinks)
     {
         foreach (var link in uniqueLinks)
         {

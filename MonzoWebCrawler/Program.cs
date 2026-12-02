@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using MonzoWebCrawler;
 using MonzoWebCrawler.Builders;
@@ -7,6 +7,7 @@ using MonzoWebCrawler.Clients;
 var builder = Host.CreateApplicationBuilder();
 
 builder.Services.AddTransient<CrawlService>();
+builder.Services.AddTransient<CrawlBatchProcessor>();
 builder.Services.AddTransient<LinkRetriever>();
 
 builder.Services.AddHttpClient<CrawlClient>(client =>

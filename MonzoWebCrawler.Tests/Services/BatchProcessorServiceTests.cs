@@ -1,6 +1,7 @@
-using AngleSharp.Html.Dom;
+using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using MonzoWebCrawler.Clients;
+using MonzoWebCrawler.Contracts;
 using MonzoWebCrawler.Services;
 using MonzoWebCrawler.Utility;
 
@@ -21,28 +22,39 @@ public class BatchProcessorServiceTests
     }
 
     [Fact]
-    public async Task ProcessAsync_MapsSuccessfulPagesAndSkipsFailedPages()
+    public async Task ProcessAsync_ReturnsSuccessfulAndFailedPages()
     {
         var successfulUri = new Uri("https://crawlme.monzo.com/guides/index.html");
         var failedUri = new Uri("https://crawlme.monzo.com/missing.html");
         using var cancellation = new CancellationTokenSource();
-        var page = new Page { Uri = successfulUri, Links = ["https://crawlme.monzo.com/contact.html"] };
+        var successfulResult = new PageRequestResult
+        {
+            RequestedUri = successfulUri, StatusCode = HttpStatusCode.OK, PageHtml = "page HTML"
+        };
+        var failedResult = new PageRequestResult
+        {
+            RequestedUri = failedUri, StatusCode = HttpStatusCode.NotFound
+        };
+        var successfulPage = new Page
+        {
+            RequestedUri = successfulUri, StatusCode = HttpStatusCode.OK,
+            Links = ["https://crawlme.monzo.com/contact.html"]
+        };
+        var failedPage = new Page { RequestedUri = failedUri, StatusCode = HttpStatusCode.NotFound };
+        _client.RetrieveWebPage(successfulUri, cancellation.Token).Returns(Task.FromResult(successfulResult));
+        _client.RetrieveWebPage(failedUri, cancellation.Token).Returns(Task.FromResult(failedResult));
+        _mapper.MapPage(successfulResult, cancellation.Token).Returns(Task.FromResult(successfulPage));
+        _mapper.MapPage(failedResult, cancellation.Token).Returns(Task.FromResult(failedPage));
 
-        _client.RetrieveWebPage(successfulUri.ToString(), cancellation.Token)
-            .Returns(Task.FromResult("page HTML"));
-        _client.RetrieveWebPage(failedUri.ToString(), cancellation.Token)
-            .Returns(Task.FromResult(string.Empty));
-        _mapper.MapPage(successfulUri, "page HTML", cancellation.Token)
-            .Returns(Task.FromResult(page));
+        var pages = await _processor.ProcessAsync([successfulUri, failedUri], cancellation.Token);
 
-        var pages = await _processor.ProcessAsync(
-            [successfulUri, failedUri], cancellation.Token);
-
-        pages.Should().ContainSingle().Which.Should().BeSameAs(page);
-        await _client.Received(1).RetrieveWebPage(successfulUri.ToString(), cancellation.Token);
-        await _client.Received(1).RetrieveWebPage(failedUri.ToString(), cancellation.Token);
-        await _mapper.Received(1).MapPage(successfulUri, "page HTML", cancellation.Token);
-        await _mapper.ReceivedWithAnyArgs(1).MapPage(default!, default!, default);
+        pages.Should().HaveCount(2);
+        pages.Should().Contain(page => ReferenceEquals(page, successfulPage));
+        pages.Should().Contain(page => ReferenceEquals(page, failedPage));
+        await _client.Received(1).RetrieveWebPage(successfulUri, cancellation.Token);
+        await _client.Received(1).RetrieveWebPage(failedUri, cancellation.Token);
+        await _mapper.Received(1).MapPage(successfulResult, cancellation.Token);
+        await _mapper.Received(1).MapPage(failedResult, cancellation.Token);
     }
 
     [Fact]
@@ -50,21 +62,35 @@ public class BatchProcessorServiceTests
     {
         var firstUri = new Uri("https://crawlme.monzo.com/first.html");
         var secondUri = new Uri("https://crawlme.monzo.com/second.html");
-        var firstPage = new Page { Uri = firstUri, Links = ["https://crawlme.monzo.com/contact.html"] };
-        var secondPage = new Page { Uri = secondUri, Links = ["https://crawlme.monzo.com/contact.html"] };
-        _client.RetrieveWebPage(firstUri.ToString(), CancellationToken.None)
-            .Returns(Task.FromResult("first HTML"));
-        _client.RetrieveWebPage(secondUri.ToString(), CancellationToken.None)
-            .Returns(Task.FromResult("second HTML"));
-        _mapper.MapPage(firstUri, "first HTML", CancellationToken.None).Returns(Task.FromResult(firstPage));
-        _mapper.MapPage(secondUri, "second HTML", CancellationToken.None).Returns(Task.FromResult(secondPage));
+        var firstResult = new PageRequestResult
+        {
+            RequestedUri = firstUri, StatusCode = HttpStatusCode.OK, PageHtml = "first HTML"
+        };
+        var secondResult = new PageRequestResult
+        {
+            RequestedUri = secondUri, StatusCode = HttpStatusCode.OK, PageHtml = "second HTML"
+        };
+        var firstPage = new Page
+        {
+            RequestedUri = firstUri, StatusCode = HttpStatusCode.OK,
+            Links = ["https://crawlme.monzo.com/first-child.html"]
+        };
+        var secondPage = new Page
+        {
+            RequestedUri = secondUri, StatusCode = HttpStatusCode.OK,
+            Links = ["https://crawlme.monzo.com/second-child.html"]
+        };
+        _client.RetrieveWebPage(firstUri, CancellationToken.None).Returns(Task.FromResult(firstResult));
+        _client.RetrieveWebPage(secondUri, CancellationToken.None).Returns(Task.FromResult(secondResult));
+        _mapper.MapPage(firstResult, CancellationToken.None).Returns(Task.FromResult(firstPage));
+        _mapper.MapPage(secondResult, CancellationToken.None).Returns(Task.FromResult(secondPage));
 
         var pages = await _processor.ProcessAsync([firstUri, secondUri], CancellationToken.None);
 
         pages.Should().HaveCount(2);
         pages.Should().Contain(page => ReferenceEquals(page, firstPage));
         pages.Should().Contain(page => ReferenceEquals(page, secondPage));
-        await _mapper.Received(1).MapPage(firstUri, "first HTML", CancellationToken.None);
-        await _mapper.Received(1).MapPage(secondUri, "second HTML", CancellationToken.None);
+        await _mapper.Received(1).MapPage(firstResult, CancellationToken.None);
+        await _mapper.Received(1).MapPage(secondResult, CancellationToken.None);
     }
 }

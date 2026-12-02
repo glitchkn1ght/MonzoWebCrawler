@@ -12,18 +12,18 @@ public class PageClientTests : IDisposable
     private readonly WireMockServer _server;
     private readonly HttpClient _httpClient;
     private readonly PageClient _client;
-    private readonly string _pageUrl;
+    private readonly Uri _pageUrl;
 
     public PageClientTests()
     {
         _server = WireMockServer.Start();
         _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
         _client = new PageClient(NullLogger<PageClient>.Instance, _httpClient);
-        _pageUrl = $"{_server.Urls[0]}/page";
+        _pageUrl = new Uri($"{_server.Urls[0]}/page");
     }
 
     [Fact]
-    public async Task RetrieveWebPage_ReturnsResponseBody()
+    public async Task RetrieveWebPage_ReturnsRequestedUriStatusAndResponseBody()
     {
         _server.Given(Request.Create().WithPath("/page").UsingGet())
             .RespondWith(Response.Create()
@@ -33,33 +33,41 @@ public class PageClientTests : IDisposable
 
         var result = await _client.RetrieveWebPage(_pageUrl, CancellationToken.None);
 
-        result.Should().Be("page HTML");
+        result.RequestedUri.Should().Be(_pageUrl);
+        result.StatusCode.Should().Be(HttpStatusCode.OK);
+        result.PageHtml.Should().Be("page HTML");
         _server.FindLogEntries(Request.Create().WithPath("/page").UsingGet())
             .Should().ContainSingle();
     }
 
-    [Fact]
-    public async Task RetrieveWebPage_ReturnsEmptyForUnsuccessfulResponse()
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task RetrieveWebPage_PreservesUnsuccessfulStatusAndOmitsHtml(HttpStatusCode statusCode)
     {
         _server.Given(Request.Create().WithPath("/page").UsingGet())
             .RespondWith(Response.Create()
-                .WithStatusCode(HttpStatusCode.NotFound)
+                .WithStatusCode(statusCode)
                 .WithBody("Page not found"));
 
         var result = await _client.RetrieveWebPage(_pageUrl, CancellationToken.None);
 
-        result.Should().BeEmpty();
+        result.RequestedUri.Should().Be(_pageUrl);
+        result.StatusCode.Should().Be(statusCode);
+        result.PageHtml.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task RetrieveWebPage_ReturnsEmptyForRequestFailure()
+    public async Task RetrieveWebPage_PreservesRequestedUriWhenRequestFails()
     {
         // Stop the local server to exercise a real connection failure.
         _server.Stop();
 
         var result = await _client.RetrieveWebPage(_pageUrl, CancellationToken.None);
 
-        result.Should().BeEmpty();
+        result.RequestedUri.Should().Be(_pageUrl);
+        result.PageHtml.Should().BeEmpty();
     }
 
     [Fact]

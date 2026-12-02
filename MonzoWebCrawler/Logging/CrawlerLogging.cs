@@ -9,20 +9,20 @@ internal static partial class CrawlerLogging
     public static partial void InvalidUri(this ILogger logger, string input);
 
     [LoggerMessage(EventId = 1002, Level = LogLevel.Information,
-        Message = "Encountered unsupported scheme {Scheme} for URI {Uri}")]
-    public static partial void UnsupportedScheme(this ILogger logger, string scheme, Uri uri);
+        Message = "Encountered unsupported scheme {Scheme} for URI {RequestedUri}")]
+    public static partial void UnsupportedScheme(this ILogger logger, string scheme, Uri requestedUri);
 
     [LoggerMessage(EventId = 2001, Level = LogLevel.Error,
-        Message = "Failed to retrieve page {Uri}")]
-    public static partial void PageRequestFailed(this ILogger logger, Exception exception, string uri);
+        Message = "Failed to retrieve page {RequestedUri}")]
+    public static partial void PageRequestFailed(this ILogger logger, Exception exception, Uri requestedUri);
 
     [LoggerMessage(EventId = 3001, Level = LogLevel.Error,
-        Message = "Could not retrieve HTML from {Uri}")]
-    public static partial void HtmlUnavailable(this ILogger logger, Uri uri);
+        Message = "Could not retrieve HTML from {RequestedUri}")]
+    public static partial void HtmlUnavailable(this ILogger logger, Uri requestedUri);
 
     [LoggerMessage(EventId = 4002, Level = LogLevel.Information,
-        Message = "Found {Count} unique links on page {Uri}")]
-    public static partial void LinksFound(this ILogger logger, int count, Uri uri);
+        Message = "Found {Count} unique links on page {RequestedUri}")]
+    public static partial void LinksFound(this ILogger logger, int count, Uri requestedUri);
 
     [LoggerMessage(EventId = 5003, Level = LogLevel.Error,
         Message = "Crawl starting at {StartingUri} failed")]

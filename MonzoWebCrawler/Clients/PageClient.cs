@@ -1,28 +1,41 @@
 using Microsoft.Extensions.Logging;
+using MonzoWebCrawler.Contracts;
 using MonzoWebCrawler.Logging;
+using System.Net;
 
 namespace MonzoWebCrawler.Clients;
 
 public interface IPageClient
 {
-    Task<string> RetrieveWebPage(string uri, CancellationToken cancellationToken);
+    Task<PageRequestResult> RetrieveWebPage(Uri uri, CancellationToken cancellationToken);
 }
 
 public class PageClient(ILogger<PageClient> logger, HttpClient client) : IPageClient
 {
-    public async Task<string> RetrieveWebPage(string uri, CancellationToken cancellationToken)
+    public async Task<PageRequestResult> RetrieveWebPage(Uri uri, CancellationToken cancellationToken)
     {
         try
         {
             using var response = await client.GetAsync(uri, cancellationToken);
 
+            var result = new PageRequestResult
+            {
+                RequestedUri = uri,
+                StatusCode = response.StatusCode,
+            };
+
             if (!response.IsSuccessStatusCode)
             {
                 //add more error detail
-                return string.Empty;
+                logger.HtmlUnavailable(uri);
+                result.PageHtml = string.Empty;
+            }
+            else
+            {
+                result.PageHtml = await response.Content.ReadAsStringAsync(cancellationToken);
             }
 
-            return await response.Content.ReadAsStringAsync(cancellationToken);
+            return result;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -32,7 +45,7 @@ public class PageClient(ILogger<PageClient> logger, HttpClient client) : IPageCl
         catch (Exception ex) 
         {
             logger.PageRequestFailed(ex, uri);
-            return string.Empty; 
+            return new PageRequestResult { RequestedUri = uri, StatusCode = HttpStatusCode.InternalServerError, PageHtml = string.Empty } ;
         }
     }
 }

@@ -12,21 +12,18 @@ public static class PageClientServiceCollectionExtensions
 {
     public static IHttpClientBuilder AddPageClient(this IServiceCollection services)
     {
-        var builder = services.AddHttpClient<IPageClient, PageClient>((provider, client) =>
-        {
-            // Retain the configured overall deadline, including retries and response buffering.
-            client.Timeout = provider.GetRequiredService<IOptions<CrawlerOptions>>().Value.HttpTimeout;
-        });
+        var builder = services.AddHttpClient<IPageClient, PageClient>();
 
-        builder.AddStandardResilienceHandler(options =>
+        builder.AddStandardResilienceHandler().Configure((options, provider) =>
         {
+            var timeout = provider.GetRequiredService<IOptions<CrawlerOptions>>().Value.HttpTimeout;
+            options.TotalRequestTimeout.Timeout = timeout;
+            options.AttemptTimeout.Timeout = timeout;
             options.Retry.ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
                 .Handle<HttpRequestException>(exception =>
                     exception.StatusCode is null || IsRetryableStatusCode(exception.StatusCode.Value))
                 .Handle<TimeoutRejectedException>()
                 .HandleResult(response => IsRetryableStatusCode(response.StatusCode));
-
-            options.Retry.DisableForUnsafeHttpMethods();
         });
 
         return builder;

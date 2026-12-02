@@ -1,12 +1,12 @@
 namespace MonzoWebCrawler.Config;
 
-public class CrawlerOptions
+public record CrawlerOptions
 {
     public const string SectionName = "Crawler";
 
-    public string StartingUrl { get; set; } = string.Empty;
+    public string StartingUrl { get; init; } = string.Empty;
 
-    public int BatchSize { get; set; } = 4;
+    public int BatchSize { get; init; } = 4;
 
-    public TimeSpan HttpTimeout { get; set; } = TimeSpan.FromSeconds(10);
+    public TimeSpan HttpTimeout { get; init; } = TimeSpan.FromSeconds(10);
 }

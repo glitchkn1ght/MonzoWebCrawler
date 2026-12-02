@@ -7,13 +7,14 @@ namespace MonzoWebCrawler.UnitTests.Validation;
 
 public class UriValidatorTests
 {
-    private readonly UriValidatorOptions _options;
+    private readonly IOptions<UriValidatorOptions> _options;
     private readonly UriValidator _validator;
 
     public UriValidatorTests()
     {
-        _options = new UriValidatorOptions();
-        _validator = new UriValidator(NullLogger<UriValidator>.Instance, Options.Create(_options));
+        _options = Substitute.For<IOptions<UriValidatorOptions>>();
+        _options.Value.Returns(new UriValidatorOptions());
+        _validator = new UriValidator(NullLogger<UriValidator>.Instance, _options);
     }
 
     [Theory]
@@ -45,8 +46,7 @@ public class UriValidatorTests
     [InlineData("ftp://example.com/file", false)]
     public void ValidateUri_UsesConfiguredSchemes(string input, bool expectedAllowed)
     {
-        _options.AllowedHost = "example.com";
-        _options.AllowedSchemes = ["HTTPS"];
+        _options.Value.Returns(_options.Value with { AllowedHost = "example.com", AllowedSchemes = ["HTTPS"] });
 
         var result = _validator.ValidateUri(input);
 
@@ -63,7 +63,7 @@ public class UriValidatorTests
     [InlineData("", false)]
     public void ValidateUri_UsesConfiguredExactHost(string input, bool expectedAllowed)
     {
-        _options.AllowedHost = "docs.example.com";
+        _options.Value.Returns(_options.Value with { AllowedHost = "docs.example.com" });
 
         var result = _validator.ValidateUri(input);
 

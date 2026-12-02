@@ -2,6 +2,7 @@ using AngleSharp;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using Microsoft.Extensions.Logging;
+using MonzoWebCrawler.Contracts;
 using MonzoWebCrawler.Logging;
 
 namespace MonzoWebCrawler.Utility;
@@ -9,33 +10,34 @@ namespace MonzoWebCrawler.Utility;
 public interface IPageMapper
 {
     public Task<Page> MapPage(
-        Uri uriVisited, string html, CancellationToken cancellationToken);
+        PageRequestResult pageRequestResult, CancellationToken cancellationToken);
 }
 
 public class PageMapper(ILogger<PageMapper> logger) : IPageMapper
 {
-    public async Task<Page> MapPage(Uri uriVisited, string html, CancellationToken cancellationToken)
+    public async Task<Page> MapPage(PageRequestResult pageRequestResult, CancellationToken cancellationToken)
     {
         using var context = BrowsingContext.New(Configuration.Default);
 
         using var document = await context.OpenAsync(
             request => request
-                .Address(uriVisited.ToString())
-                .Content(html),
+                .Address(pageRequestResult.RequestedUri)
+                .Content(pageRequestResult.PageHtml),
             cancellationToken);
 
-        var linksOnCurrentPage = document.QuerySelectorAll<IHtmlAnchorElement>("a[href]");
-        var uniqueLinks = linksOnCurrentPage
+        var linksOnPage = document.QuerySelectorAll<IHtmlAnchorElement>("a[href]");
+        var uniqueLinks = linksOnPage
             .DistinctBy(x => x.Href)
             .OrderBy(x => x.Href)
             .Select(x => x.Href)
             .ToHashSet();
 
-        logger.LinksFound(uniqueLinks.Count, uriVisited);
+        logger.LinksFound(uniqueLinks.Count, pageRequestResult.RequestedUri);
 
         return new Page
         {
-            Uri = uriVisited,
+            RequestedUri = pageRequestResult.RequestedUri,
+            StatusCode = pageRequestResult.StatusCode,
             Links = uniqueLinks
         };
     }

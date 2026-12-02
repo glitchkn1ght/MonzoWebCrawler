@@ -1,10 +1,10 @@
 namespace MonzoWebCrawler.Config;
 
-public class UriValidatorOptions
+public record UriValidatorOptions
 {
     public const string SectionName = "UriValidation";
 
-    public string[] AllowedSchemes { get; set; } = [Uri.UriSchemeHttp, Uri.UriSchemeHttps];
+    public string[] AllowedSchemes { get; init; } = [Uri.UriSchemeHttp, Uri.UriSchemeHttps];
 
-    public string AllowedHost { get; set; } = "crawlme.monzo.com";
+    public string AllowedHost { get; init; } = "crawlme.monzo.com";
 }

@@ -3,13 +3,14 @@ using Microsoft.Extensions.Logging;
 using MonzoWebCrawler.Logging;
 using MonzoWebCrawler.Clients;
 using MonzoWebCrawler.Utility;
+using MonzoWebCrawler.Contracts;
 
 namespace MonzoWebCrawler.Services;
 
 public interface IBatchProcessorService
 {
     Task<HashSet<Page>> ProcessAsync(
-        IEnumerable<Uri> urls, CancellationToken cancellationToken);
+        HashSet<Uri> urls, CancellationToken cancellationToken);
 }
 
 public class BatchProcessorService(
@@ -18,13 +19,13 @@ public class BatchProcessorService(
     ILogger<BatchProcessorService> logger) : IBatchProcessorService
 {
     public async Task<HashSet<Page>> ProcessAsync(
-        IEnumerable<Uri> urls,
+        HashSet<Uri> urisToCrawl,
         CancellationToken cancellationToken)
     {
-        var tasks = urls.Select(async uri =>
+        var tasks = urisToCrawl.Select(async uri =>
         {
-            var result = await crawlClient.RetrieveWebPage(uri.ToString(), cancellationToken);
-            return (Uri: uri, Result: result);
+            var result = await crawlClient.RetrieveWebPage(uri, cancellationToken);
+            return result;
         }).ToArray();
 
         var responses = await Task.WhenAll(tasks);
@@ -34,14 +35,7 @@ public class BatchProcessorService(
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (response.Result == string.Empty)
-            {
-                logger.HtmlUnavailable(response.Uri);
-                continue;
-            }
-
-            var page = await pageMapper.MapPage(
-                response.Uri, response.Result, cancellationToken);
+            var page = await pageMapper.MapPage(response, cancellationToken);
             
             pages.Add(page);
         }

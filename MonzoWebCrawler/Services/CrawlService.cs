@@ -1,9 +1,10 @@
-using AngleSharp.Html.Dom;
 using Microsoft.Extensions.Logging;
-using MonzoWebCrawler.Logging;
 using Microsoft.Extensions.Options;
 using MonzoWebCrawler.Config;
+using MonzoWebCrawler.Contracts;
+using MonzoWebCrawler.Logging;
 using MonzoWebCrawler.Validation;
+using System.Net;
 
 namespace MonzoWebCrawler.Services;
 
@@ -16,6 +17,8 @@ public class CrawlService(
 {
     private readonly Queue<Uri> pending = new Queue<Uri>();
     private readonly HashSet<Uri> Discovered = [];
+    private readonly HashSet<Uri> Failed = [];
+    private readonly HashSet<Uri> Succeeded = [];
 
     public async Task Crawl(CancellationToken cancellationToken)
     {
@@ -35,18 +38,21 @@ public class CrawlService(
             while (pending.Count > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var batch = new List<Uri>(batchSize);
+                var batchOfUris = new HashSet<Uri>(batchSize);
 
-                while (batch.Count < batchSize && pending.Count > 0)
+                while (batchOfUris.Count < batchSize && pending.Count > 0)
                 {
-                    batch.Add(pending.Dequeue());
+                    batchOfUris.Add(pending.Dequeue());
                 }
 
-                var pages = await batchProcessor.ProcessAsync(batch, cancellationToken);
+                var pages = await batchProcessor.ProcessAsync(batchOfUris, cancellationToken);
                 ProcessPages(pages);
             }
-            Console.WriteLine($"Found {Discovered.Count} distinct pages overall. ");
+
             Console.WriteLine("Results complete");
+            Console.WriteLine($"Found {Discovered.Count} distinct pages overall.");
+            Console.WriteLine($"Sucessfully retrieve html from {Succeeded.Count} of thse pages.");
+            Console.WriteLine($"Failed to retrieve html from {Failed.Count} of thse pages.");
         }
 
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -64,9 +70,20 @@ public class CrawlService(
     {
         foreach (var page in pages) 
         {
-            Console.WriteLine($"Uri visited: {page.Uri} has {page.Links.Count} distinct links:");
+            if(page.StatusCode == HttpStatusCode.OK || page.StatusCode == HttpStatusCode.NoContent) 
+            {
+                Console.WriteLine($"RequestedUri visited: {page.RequestedUri} has {page.Links.Count} distinct links:");
+                Discovered.Add(page.RequestedUri);
+                Succeeded.Add(page.RequestedUri);
+                ProcessLinks(page.Links);
+            }
 
-            ProcessLinks(page.Links);
+            else
+            {
+                Console.WriteLine($"RequestedUri visted {page.RequestedUri} returned non success code {page.StatusCode} when visited");
+                Discovered.Add(page.RequestedUri);
+                Failed.Add(page.RequestedUri);
+            }
         }
 
         Console.WriteLine("---------------------------------------------------------");

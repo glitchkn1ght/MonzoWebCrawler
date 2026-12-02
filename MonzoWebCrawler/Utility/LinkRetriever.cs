@@ -3,7 +3,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using Microsoft.Extensions.Logging;
 
-namespace MonzoWebCrawler.Builders;
+namespace MonzoWebCrawler.Utility;
 
 public interface ILinkRetriever
 {

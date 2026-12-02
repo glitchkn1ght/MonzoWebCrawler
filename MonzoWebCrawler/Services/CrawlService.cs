@@ -1,18 +1,20 @@
 using AngleSharp.Html.Dom;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using MonzoWebCrawler.Validator;
+using MonzoWebCrawler.Config;
+using MonzoWebCrawler.Validation;
 
-namespace MonzoWebCrawler;
+namespace MonzoWebCrawler.Services;
 
 //naming things is hard. 
 public class CrawlService(
     ILogger<CrawlService> logger,
-    ICrawlBatchProcessor batchProcessor,
-    IOptions<CrawlerOptions> options)
+    IBatchProcessorService batchProcessor,
+    IOptions<CrawlerOptions> options,
+    IUriValidator uriValidator)
 {
-    Queue<Uri> pending = new Queue<Uri>();
-    HashSet<Uri> Discovered = [];
+    private readonly Queue<Uri> pending = new Queue<Uri>();
+    private readonly HashSet<Uri> Discovered = [];
 
     public async Task Crawl(Uri startingUri, CancellationToken cancellationToken)
     {
@@ -59,9 +61,9 @@ public class CrawlService(
             Console.WriteLine($"\t {href}");
 
             //refactor this to reduce nesting.
-            if (UriValidator.ValidateSubdomain(link.Host))
+            if (uriValidator.ValidateSubdomain(link.Host))
             {
-                var uri = UriValidator.ValidateUri(href);
+                var uri = uriValidator.ValidateUri(href);
 
                 if ((uri != null) && (!Discovered.Contains(uri)))
                 {

@@ -21,11 +21,17 @@ public class CrawlClient(ILogger<CrawlClient> logger, HttpClient client) : ICraw
                 return string.Empty;
             }
 
-            return await response.Content.ReadAsStringAsync();
+            return await response.Content.ReadAsStringAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+
+        catch (Exception ex) 
+        {
+            logger.LogError("Exception thrown in Crawl Client {Ex}", ex);
+            return string.Empty; 
         }
     }
 }

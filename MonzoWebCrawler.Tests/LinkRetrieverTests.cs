@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using MonzoWebCrawler.Builders;
+using MonzoWebCrawler.Utility;
 
-namespace MonzoWebCrawler.Tests;
+namespace MonzoWebCrawler.UnitTests;
 
 public class LinkRetrieverTests
 {
@@ -31,6 +31,6 @@ public class LinkRetrieverTests
             "https://crawlme.monzo.com/guides/getting-started.html"
         ];
 
-        Assert.Equal(expectedUrls, actualUrls);
+        actualUrls.Should().Equal(expectedUrls);
     }
 }

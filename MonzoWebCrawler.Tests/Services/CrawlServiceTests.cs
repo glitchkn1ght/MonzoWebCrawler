@@ -2,8 +2,11 @@ using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using MonzoWebCrawler.Config;
+using MonzoWebCrawler.Services;
+using MonzoWebCrawler.Validation;
 
-namespace MonzoWebCrawler.Tests;
+namespace MonzoWebCrawler.UnitTests.Services;
 
 public class CrawlServiceTests
 {
@@ -23,18 +26,19 @@ public class CrawlServiceTests
         var batches = new List<Uri[]>();
         var processor = new StubBatchProcessor((urls, token) =>
         {
-            Assert.Equal(cancellation.Token, token);
-            batches.Add(urls.ToArray());
-            return Task.FromResult(batches.Count == 1 ? links : new HashSet<IHtmlAnchorElement>());
+            token.Should().Be(cancellation.Token);
+            batches.Add([.. urls]);
+            return Task.FromResult(batches.Count == 1 ? links : []);
         });
         var crawler = new CrawlService(
-            NullLogger<CrawlService>.Instance, processor, Options.Create(new CrawlerOptions()));
+            NullLogger<CrawlService>.Instance, processor, Options.Create(new CrawlerOptions()),
+            new UriValidator(NullLogger<UriValidator>.Instance, Options.Create(new UriValidatorOptions())));
 
         await crawler.Crawl(startingUri, cancellation.Token);
 
-        Assert.Equal(2, batches.Count);
-        Assert.Equal(startingUri, Assert.Single(batches[0]));
-        Assert.Equal(contactUri, Assert.Single(batches[1]));
+        batches.Should().HaveCount(2);
+        batches[0].Should().ContainSingle().Which.Should().Be(startingUri);
+        batches[1].Should().ContainSingle().Which.Should().Be(contactUri);
     }
 
     [Fact]
@@ -44,17 +48,20 @@ public class CrawlServiceTests
         var processor = new StubBatchProcessor((_, _) =>
             Task.FromException<HashSet<IHtmlAnchorElement>>(failure));
         var crawler = new CrawlService(
-            NullLogger<CrawlService>.Instance, processor, Options.Create(new CrawlerOptions()));
+            NullLogger<CrawlService>.Instance, processor, Options.Create(new CrawlerOptions()),
+            new UriValidator(NullLogger<UriValidator>.Instance, Options.Create(new UriValidatorOptions())));
 
-        var actual = await Assert.ThrowsAsync<HttpRequestException>(() =>
-            crawler.Crawl(new Uri("https://crawlme.monzo.com/"), CancellationToken.None));
+        Func<Task> act = () =>
+            crawler.Crawl(new Uri("https://crawlme.monzo.com/"), CancellationToken.None);
 
-        Assert.Same(failure, actual);
+        var assertion = await act.Should().ThrowExactlyAsync<HttpRequestException>();
+
+        assertion.Which.Should().BeSameAs(failure);
     }
 
     private sealed class StubBatchProcessor(
         Func<IEnumerable<Uri>, CancellationToken, Task<HashSet<IHtmlAnchorElement>>> process)
-        : ICrawlBatchProcessor
+        : IBatchProcessorService
     {
         public Task<HashSet<IHtmlAnchorElement>> ProcessAsync(
             IEnumerable<Uri> urls, CancellationToken cancellationToken)

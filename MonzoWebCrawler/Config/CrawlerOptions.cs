@@ -1,4 +1,4 @@
-namespace MonzoWebCrawler;
+namespace MonzoWebCrawler.Config;
 
 public class CrawlerOptions
 {

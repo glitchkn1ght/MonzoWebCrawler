@@ -1,12 +1,13 @@
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging.Abstractions;
-using MonzoWebCrawler.Builders;
 using MonzoWebCrawler.Clients;
+using MonzoWebCrawler.Services;
+using MonzoWebCrawler.Utility;
 
-namespace MonzoWebCrawler.Tests;
+namespace MonzoWebCrawler.UnitTests.Services;
 
-public class CrawlBatchProcessorTests
+public class BatchProcessorServiceTests
 {
     [Fact]
     public async Task ProcessAsync_ExtractsSuccessfulPagesAndSkipsFailedPages()
@@ -16,31 +17,31 @@ public class CrawlBatchProcessorTests
         using var cancellation = new CancellationTokenSource();
         using var document = new HtmlParser().ParseDocument(
             "<a href='https://crawlme.monzo.com/contact.html'>Contact</a>");
-        var link = Assert.IsAssignableFrom<IHtmlAnchorElement>(document.QuerySelector("a"));
+        var link = document.QuerySelector("a").Should().BeAssignableTo<IHtmlAnchorElement>().Which;
         var requests = new List<string>();
         var extractions = new List<Uri>();
         var client = new StubCrawlClient((uri, token) =>
         {
-            Assert.Equal(cancellation.Token, token);
+            token.Should().Be(cancellation.Token);
             requests.Add(uri);
             return Task.FromResult(uri == successfulUri.ToString() ? "page HTML" : string.Empty);
         });
         var retriever = new StubLinkRetriever((uri, html, token) =>
         {
-            Assert.Equal(cancellation.Token, token);
-            Assert.Equal("page HTML", html);
+            token.Should().Be(cancellation.Token);
+            html.Should().Be("page HTML");
             extractions.Add(uri);
             return Task.FromResult(new HashSet<IHtmlAnchorElement> { link });
         });
-        var processor = new CrawlBatchProcessor(
-            client, retriever, NullLogger<CrawlBatchProcessor>.Instance);
+        var processor = new BatchProcessorService(
+            client, retriever, NullLogger<BatchProcessorService>.Instance);
 
         var links = await processor.ProcessAsync(
             [successfulUri, failedUri], cancellation.Token);
 
-        Assert.Equal(new[] { successfulUri.ToString(), failedUri.ToString() }, requests);
-        Assert.Equal(successfulUri, Assert.Single(extractions));
-        Assert.Same(link, Assert.Single(links));
+        requests.Should().Equal(successfulUri.ToString(), failedUri.ToString());
+        extractions.Should().ContainSingle().Which.Should().Be(successfulUri);
+        links.Should().ContainSingle().Which.Should().BeSameAs(link);
     }
 
     private sealed class StubCrawlClient(

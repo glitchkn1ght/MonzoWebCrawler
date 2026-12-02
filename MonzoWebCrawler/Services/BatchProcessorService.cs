@@ -1,20 +1,20 @@
 using AngleSharp.Html.Dom;
 using Microsoft.Extensions.Logging;
-using MonzoWebCrawler.Builders;
 using MonzoWebCrawler.Clients;
+using MonzoWebCrawler.Utility;
 
-namespace MonzoWebCrawler;
+namespace MonzoWebCrawler.Services;
 
-public interface ICrawlBatchProcessor
+public interface IBatchProcessorService
 {
     Task<HashSet<IHtmlAnchorElement>> ProcessAsync(
         IEnumerable<Uri> urls, CancellationToken cancellationToken);
 }
 
-public class CrawlBatchProcessor(
+public class BatchProcessorService(
     ICrawlClient crawlClient,
     ILinkRetriever linkRetriever,
-    ILogger<CrawlBatchProcessor> logger) : ICrawlBatchProcessor
+    ILogger<BatchProcessorService> logger) : IBatchProcessorService
 {
     public async Task<HashSet<IHtmlAnchorElement>> ProcessAsync(
         IEnumerable<Uri> urls,
@@ -45,6 +45,6 @@ public class CrawlBatchProcessor(
             links.AddRange(pageLinks);
         }
 
-        return links.ToHashSet();
+        return [.. links];
     }
 }

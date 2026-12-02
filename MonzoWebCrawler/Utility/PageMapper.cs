@@ -28,6 +28,7 @@ public class PageMapper(ILogger<PageMapper> logger) : IPageMapper
         var uniqueLinks = linksOnCurrentPage
             .DistinctBy(x => x.Href)
             .OrderBy(x => x.Href)
+            .Select(x => x.Href)
             .ToHashSet();
 
         logger.LinksFound(uniqueLinks.Count, uriVisited);

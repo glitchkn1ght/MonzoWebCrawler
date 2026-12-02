@@ -17,8 +17,14 @@ public class CrawlService(
     private readonly Queue<Uri> pending = new Queue<Uri>();
     private readonly HashSet<Uri> Discovered = [];
 
-    public async Task Crawl(Uri startingUri, CancellationToken cancellationToken)
+    public async Task Crawl(CancellationToken cancellationToken)
     {
+        var startingUri = uriValidator.ValidateUri(options.Value.StartingUrl);
+
+        if (startingUri == null)
+        {
+            return;
+        }
         try
         {
             pending.Enqueue(startingUri);
@@ -41,7 +47,6 @@ public class CrawlService(
             }
             Console.WriteLine($"Found {Discovered.Count} distinct pages overall. ");
             Console.WriteLine("Results complete");
-            Console.ReadLine();
         }
 
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -68,23 +73,18 @@ public class CrawlService(
         Console.WriteLine("---------------------------------------------------------");
     }
 
-    private void ProcessLinks(HashSet<IHtmlAnchorElement> pageLinks)
+    private void ProcessLinks(HashSet<string> pageLinks)
     {
         foreach (var link in pageLinks)
         {
-            var href = link.Href;
-            Console.WriteLine($"\t {href}");
+            Console.WriteLine($"\t {link}");
 
-            //refactor this to reduce nesting.
-            if (uriValidator.ValidateSubdomain(link.Host))
+            var uri = uriValidator.ValidateUri(link);
+
+            if ((uri != null) && (!Discovered.Contains(uri)))
             {
-                var uri = uriValidator.ValidateUri(href);
-
-                if ((uri != null) && (!Discovered.Contains(uri)))
-                {
-                    Discovered.Add(uri);
-                    pending.Enqueue(uri);
-                }
+                Discovered.Add(uri);
+                pending.Enqueue(uri);
             }
         }
     }

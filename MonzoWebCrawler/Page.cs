@@ -9,5 +9,5 @@ public class Page
 {
     public Uri Uri { get; set; }
 
-    public HashSet<IHtmlAnchorElement> Links { get; set; }
+    public HashSet<string> Links { get; set; } = new HashSet<string>();
 }

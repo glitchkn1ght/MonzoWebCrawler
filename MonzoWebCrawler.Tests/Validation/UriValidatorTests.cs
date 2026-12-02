@@ -19,7 +19,7 @@ public class UriValidatorTests
     [Theory]
     [InlineData("http://crawlme.monzo.com/")]
     [InlineData("https://crawlme.monzo.com/contact.html")]
-    public void ValidateUri_AcceptsAbsoluteHttpUrls(string input)
+    public void ValidateUri_AcceptsAbsoluteHttpUrlsOnAllowedHost(string input)
     {
         var result = _validator.ValidateUri(input);
 
@@ -45,6 +45,7 @@ public class UriValidatorTests
     [InlineData("ftp://example.com/file", false)]
     public void ValidateUri_UsesConfiguredSchemes(string input, bool expectedAllowed)
     {
+        _options.AllowedHost = "example.com";
         _options.AllowedSchemes = ["HTTPS"];
 
         var result = _validator.ValidateUri(input);
@@ -53,17 +54,19 @@ public class UriValidatorTests
     }
 
     [Theory]
-    [InlineData("docs.example.com", true)]
-    [InlineData("DOCS.EXAMPLE.COM", true)]
-    [InlineData("crawlme.monzo.com", false)]
-    [InlineData("example.com", false)]
-    [InlineData("child.docs.example.com", false)]
-    [InlineData("docs.example.com.other.com", false)]
+    [InlineData("https://docs.example.com/", true)]
+    [InlineData("https://DOCS.EXAMPLE.COM/", true)]
+    [InlineData("https://crawlme.monzo.com/", false)]
+    [InlineData("https://example.com/", false)]
+    [InlineData("https://child.docs.example.com/", false)]
+    [InlineData("https://docs.example.com.other.com/", false)]
     [InlineData("", false)]
-    public void ValidateSubdomain_UsesConfiguredExactHost(string host, bool expectedAllowed)
+    public void ValidateUri_UsesConfiguredExactHost(string input, bool expectedAllowed)
     {
         _options.AllowedHost = "docs.example.com";
 
-        _validator.ValidateSubdomain(host).Should().Be(expectedAllowed);
+        var result = _validator.ValidateUri(input);
+
+        (result is not null).Should().Be(expectedAllowed);
     }
 }

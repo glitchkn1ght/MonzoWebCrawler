@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using MonzoWebCrawler.Clients;
 using MonzoWebCrawler.Config;
 using MonzoWebCrawler.Logging;
@@ -29,7 +30,8 @@ using var host = builder.Build();
 
 var crawler = host.Services.GetRequiredService<CrawlService>();
 
-CancellationTokenSource cts = new();
+var crawlerOptions = host.Services.GetRequiredService<IOptions<CrawlerOptions>>().Value;
 
-await crawler.Crawl(
-    new Uri("https://crawlme.monzo.com/"), cts.Token);
+using CancellationTokenSource cts = new();
+
+await crawler.Crawl(cts.Token);

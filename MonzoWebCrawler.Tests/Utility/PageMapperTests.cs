@@ -31,7 +31,7 @@ public class PageMapperTests
         var page = await _mapper.MapPage(pageUri, html, CancellationToken.None);
 
         page.Uri.Should().Be(pageUri);
-        page.Links.Select(link => link.Href).Should().BeEquivalentTo(new[]
+        page.Links.Should().BeEquivalentTo(new[]
         {
             "https://crawlme.monzo.com/contact.html",
             "https://crawlme.monzo.com/guides/getting-started.html"

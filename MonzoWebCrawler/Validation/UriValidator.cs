@@ -8,8 +8,6 @@ namespace MonzoWebCrawler.Validation;
 public interface IUriValidator
 {
     Uri? ValidateUri(string input);
-
-    bool ValidateSubdomain(string host);
 }
 
 public class UriValidator(
@@ -24,6 +22,12 @@ public class UriValidator(
             return null;
         }
 
+        if (!string.Equals(uri.Host, options.Value.AllowedHost, StringComparison.OrdinalIgnoreCase))
+        {
+            //log invalid subdomain
+            return null;
+        }
+
         if (!options.Value.AllowedSchemes.Contains(uri.Scheme, StringComparer.OrdinalIgnoreCase))
         {
             logger.UnsupportedScheme(uri.Scheme, uri);
@@ -32,7 +36,4 @@ public class UriValidator(
 
         return uri;
     }
-
-    public bool ValidateSubdomain(string host)
-        => string.Equals(host, options.Value.AllowedHost, StringComparison.OrdinalIgnoreCase);
 }

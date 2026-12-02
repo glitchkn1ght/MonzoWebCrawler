@@ -26,7 +26,7 @@ public class BatchProcessorServiceTests
         var successfulUri = new Uri("https://crawlme.monzo.com/guides/index.html");
         var failedUri = new Uri("https://crawlme.monzo.com/missing.html");
         using var cancellation = new CancellationTokenSource();
-        var page = new Page { Uri = successfulUri, Links = [Substitute.For<IHtmlAnchorElement>()] };
+        var page = new Page { Uri = successfulUri, Links = ["https://crawlme.monzo.com/contact.html"] };
 
         _client.RetrieveWebPage(successfulUri.ToString(), cancellation.Token)
             .Returns(Task.FromResult("page HTML"));
@@ -50,8 +50,8 @@ public class BatchProcessorServiceTests
     {
         var firstUri = new Uri("https://crawlme.monzo.com/first.html");
         var secondUri = new Uri("https://crawlme.monzo.com/second.html");
-        var firstPage = new Page { Uri = firstUri, Links = [Substitute.For<IHtmlAnchorElement>()] };
-        var secondPage = new Page { Uri = secondUri, Links = [Substitute.For<IHtmlAnchorElement>()] };
+        var firstPage = new Page { Uri = firstUri, Links = ["https://crawlme.monzo.com/contact.html"] };
+        var secondPage = new Page { Uri = secondUri, Links = ["https://crawlme.monzo.com/contact.html"] };
         _client.RetrieveWebPage(firstUri.ToString(), CancellationToken.None)
             .Returns(Task.FromResult("first HTML"));
         _client.RetrieveWebPage(secondUri.ToString(), CancellationToken.None)

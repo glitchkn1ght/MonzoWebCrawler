@@ -11,6 +11,8 @@ public static class OptionsServiceCollectionExtensions
     {
         services.AddOptions<CrawlerOptions>()
             .Bind(configuration.GetSection(CrawlerOptions.SectionName))
+            .Validate(options => !string.IsNullOrWhiteSpace(options.StartingUrl),
+                "Crawler:StartingUrl must not be empty.")
             .Validate(options => options.BatchSize > 0, "Crawler:BatchSize must be greater than zero.")
             .Validate(options => options.HttpTimeout > TimeSpan.Zero &&
                 options.HttpTimeout <= TimeSpan.FromMilliseconds(int.MaxValue),

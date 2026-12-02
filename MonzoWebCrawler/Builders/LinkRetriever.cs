@@ -9,7 +9,7 @@ namespace MonzoWebCrawler.Builders;
 
 public class LinkRetriever(ILogger<LinkRetriever> logger)
 {
-    public async Task<IEnumerable<IHtmlAnchorElement>> RetriveLinks(Uri uriVisited, string html, CancellationToken cancellationToken)
+    public async Task<IEnumerable<IHtmlAnchorElement>> RetrieveLinks(Uri uriVisited, string html, CancellationToken cancellationToken)
     {
         using var context = BrowsingContext.New(Configuration.Default);
 

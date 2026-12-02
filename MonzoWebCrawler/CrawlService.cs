@@ -30,7 +30,7 @@ public class CrawlService(ILogger<CrawlService> logger, CrawlClient crawlClient,
                     continue;
                 }
 
-                var uniqueLinks = await pageBuilder.RetriveLinks(startingUri, htmlResult.Value, cancellationToken);
+                var uniqueLinks = await pageBuilder.RetrieveLinks(startingUri, htmlResult.Value, cancellationToken);
 
                 foreach (var link in uniqueLinks)
                 {

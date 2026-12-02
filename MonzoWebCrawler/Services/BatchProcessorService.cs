@@ -12,7 +12,7 @@ public interface IBatchProcessorService
 }
 
 public class BatchProcessorService(
-    ICrawlClient crawlClient,
+    IPageClient crawlClient,
     ILinkRetriever linkRetriever,
     ILogger<BatchProcessorService> logger) : IBatchProcessorService
 {

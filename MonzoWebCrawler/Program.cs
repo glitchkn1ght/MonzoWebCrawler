@@ -34,7 +34,7 @@ builder.Services.AddTransient<CrawlService>();
 builder.Services.AddTransient<IBatchProcessorService, BatchProcessorService>();
 builder.Services.AddTransient<ILinkRetriever, LinkRetriever>();
 
-builder.Services.AddHttpClient<ICrawlClient, CrawlClient>((services, client) =>
+builder.Services.AddHttpClient<IPageClient, PageClient>((services, client) =>
 {
     client.Timeout = services.GetRequiredService<IOptions<CrawlerOptions>>().Value.HttpTimeout;
 }); 

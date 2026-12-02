@@ -45,7 +45,7 @@ public class BatchProcessorServiceTests
     }
 
     private sealed class StubCrawlClient(
-        Func<string, CancellationToken, Task<string>> retrieve) : ICrawlClient
+        Func<string, CancellationToken, Task<string>> retrieve) : IPageClient
     {
         public Task<string> RetrieveWebPage(string uri, CancellationToken cancellationToken)
             => retrieve(uri, cancellationToken);

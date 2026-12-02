@@ -2,12 +2,12 @@ using Microsoft.Extensions.Logging;
 
 namespace MonzoWebCrawler.Clients;
 
-public interface ICrawlClient
+public interface IPageClient
 {
     Task<string> RetrieveWebPage(string uri, CancellationToken cancellationToken);
 }
 
-public class CrawlClient(ILogger<CrawlClient> logger, HttpClient client) : ICrawlClient
+public class PageClient(ILogger<PageClient> logger, HttpClient client) : IPageClient
 {
     public async Task<string> RetrieveWebPage(string uri, CancellationToken cancellationToken)
     {

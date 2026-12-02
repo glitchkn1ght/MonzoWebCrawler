@@ -1,5 +1,4 @@
 using AngleSharp.Html.Dom;
-using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging.Abstractions;
 using MonzoWebCrawler.Clients;
 using MonzoWebCrawler.Services;
@@ -9,54 +8,45 @@ namespace MonzoWebCrawler.UnitTests.Services;
 
 public class BatchProcessorServiceTests
 {
+    private readonly IPageClient _client;
+    private readonly ILinkRetriever _retriever;
+    private readonly BatchProcessorService _processor;
+
+    public BatchProcessorServiceTests()
+    {
+        _client = Substitute.For<IPageClient>();
+        _retriever = Substitute.For<ILinkRetriever>();
+        _processor = new BatchProcessorService(
+            _client, _retriever, NullLogger<BatchProcessorService>.Instance);
+    }
+
     [Fact]
     public async Task ProcessAsync_ExtractsSuccessfulPagesAndSkipsFailedPages()
     {
         var successfulUri = new Uri("https://crawlme.monzo.com/guides/index.html");
         var failedUri = new Uri("https://crawlme.monzo.com/missing.html");
         using var cancellation = new CancellationTokenSource();
-        using var document = new HtmlParser().ParseDocument(
-            "<a href='https://crawlme.monzo.com/contact.html'>Contact</a>");
-        var link = document.QuerySelector("a").Should().BeAssignableTo<IHtmlAnchorElement>().Which;
-        var requests = new List<string>();
-        var extractions = new List<Uri>();
-        var client = new StubCrawlClient((uri, token) =>
-        {
-            token.Should().Be(cancellation.Token);
-            requests.Add(uri);
-            return Task.FromResult(uri == successfulUri.ToString() ? "page HTML" : string.Empty);
-        });
-        var retriever = new StubLinkRetriever((uri, html, token) =>
-        {
-            token.Should().Be(cancellation.Token);
-            html.Should().Be("page HTML");
-            extractions.Add(uri);
-            return Task.FromResult(new HashSet<IHtmlAnchorElement> { link });
-        });
-        var processor = new BatchProcessorService(
-            client, retriever, NullLogger<BatchProcessorService>.Instance);
 
-        var links = await processor.ProcessAsync(
+        var link = Substitute.For<IHtmlAnchorElement>();
+
+        _client.RetrieveWebPage(successfulUri.ToString(), cancellation.Token)
+            .Returns(Task.FromResult("page HTML"));
+
+        _client.RetrieveWebPage(failedUri.ToString(), cancellation.Token)
+            .Returns(Task.FromResult(string.Empty));
+
+        _retriever.RetrievePageLinks(successfulUri, "page HTML", cancellation.Token)
+            .Returns(Task.FromResult(new HashSet<IHtmlAnchorElement> { link }));
+
+        var links = await _processor.ProcessAsync(
             [successfulUri, failedUri], cancellation.Token);
 
-        requests.Should().Equal(successfulUri.ToString(), failedUri.ToString());
-        extractions.Should().ContainSingle().Which.Should().Be(successfulUri);
         links.Should().ContainSingle().Which.Should().BeSameAs(link);
-    }
 
-    private sealed class StubCrawlClient(
-        Func<string, CancellationToken, Task<string>> retrieve) : IPageClient
-    {
-        public Task<string> RetrieveWebPage(string uri, CancellationToken cancellationToken)
-            => retrieve(uri, cancellationToken);
-    }
+        await _client.Received(1).RetrieveWebPage(successfulUri.ToString(), cancellation.Token);
+        await _client.Received(1).RetrieveWebPage(failedUri.ToString(), cancellation.Token);
 
-    private sealed class StubLinkRetriever(
-        Func<Uri, string, CancellationToken, Task<HashSet<IHtmlAnchorElement>>> retrieve)
-        : ILinkRetriever
-    {
-        public Task<HashSet<IHtmlAnchorElement>> RetrievePageLinks(
-            Uri uriVisited, string html, CancellationToken cancellationToken)
-            => retrieve(uriVisited, html, cancellationToken);
+        await _retriever.Received(1).RetrievePageLinks(successfulUri, "page HTML", cancellation.Token);
+        await _retriever.ReceivedWithAnyArgs(1).RetrievePageLinks(default!, default!, default);
     }
 }

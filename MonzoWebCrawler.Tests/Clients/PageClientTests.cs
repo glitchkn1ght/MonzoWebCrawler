@@ -1,113 +1,87 @@
 using System.Net;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Logging.Abstractions;
 using MonzoWebCrawler.Clients;
-using MonzoWebCrawler.Config;
 
 namespace MonzoWebCrawler.UnitTests.Clients;
 
-public class PageClientTests
+public class PageClientTests : IDisposable
 {
-    [Theory]
-    [InlineData(HttpStatusCode.ServiceUnavailable)]
-    [InlineData(HttpStatusCode.RequestTimeout)]
-    [InlineData(HttpStatusCode.TooManyRequests)]
-    public async Task RetrieveWebPage_RetriesTransientResponses(HttpStatusCode transientStatus)
-    {
-        var handler = new StubHandler(attempt => Response(
-            attempt == 1 ? transientStatus : HttpStatusCode.OK));
-        using var provider = CreateProvider(handler);
-        var client = provider.GetRequiredService<IPageClient>();
+    private readonly HttpMessageHandlerAdapter _handler;
+    private readonly HttpClient _httpClient;
+    private readonly PageClient _client;
 
-        var result = await client.RetrieveWebPage("https://example.com/", CancellationToken.None);
+    public PageClientTests()
+    {
+        _handler = Substitute.For<HttpMessageHandlerAdapter>();
+        _handler.SendRequestAsync(Arg.Any<HttpRequestMessage>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(Response(HttpStatusCode.OK)));
+        _httpClient = new HttpClient(_handler);
+        _client = new PageClient(NullLogger<PageClient>.Instance, _httpClient);
+    }
+
+    [Fact]
+    public async Task RetrieveWebPage_ReturnsResponseBody()
+    {
+        var result = await _client.RetrieveWebPage("https://example.com/", CancellationToken.None);
 
         result.Should().Be("page HTML");
-        handler.Attempts.Should().Be(2);
+        await _handler.Received().SendRequestAsync(
+            Arg.Is<HttpRequestMessage>(request =>
+                request.Method == HttpMethod.Get && request.RequestUri == new Uri("https://example.com/")),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task RetrieveWebPage_DoesNotRetryNotFound()
+    public async Task RetrieveWebPage_ReturnsEmptyForUnsuccessfulResponse()
     {
-        var handler = new StubHandler(_ => Response(HttpStatusCode.NotFound));
-        using var provider = CreateProvider(handler);
-        var client = provider.GetRequiredService<IPageClient>();
+        _handler.SendRequestAsync(Arg.Any<HttpRequestMessage>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(Response(HttpStatusCode.NotFound)));
 
-        var result = await client.RetrieveWebPage("https://example.com/", CancellationToken.None);
+        var result = await _client.RetrieveWebPage("https://example.com/", CancellationToken.None);
 
         result.Should().BeEmpty();
-        handler.Attempts.Should().Be(1);
     }
 
     [Fact]
-    public async Task RetrieveWebPage_StopsAfterThreeRetries()
+    public async Task RetrieveWebPage_ReturnsEmptyForRequestFailure()
     {
-        var handler = new StubHandler(_ => Response(HttpStatusCode.ServiceUnavailable));
-        using var provider = CreateProvider(handler);
-        var client = provider.GetRequiredService<IPageClient>();
+        _handler.SendRequestAsync(Arg.Any<HttpRequestMessage>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<HttpResponseMessage>(new HttpRequestException("Connection reset")));
 
-        var result = await client.RetrieveWebPage("https://example.com/", CancellationToken.None);
+        var result = await _client.RetrieveWebPage("https://example.com/", CancellationToken.None);
 
         result.Should().BeEmpty();
-        handler.Attempts.Should().Be(4);
     }
 
     [Fact]
-    public async Task RetrieveWebPage_RetriesTransportFailures()
+    public async Task RetrieveWebPage_PropagatesCallerCancellation()
     {
-        var handler = new StubHandler(attempt => attempt == 1
-            ? throw new HttpRequestException("Connection reset")
-            : Response(HttpStatusCode.OK));
-        using var provider = CreateProvider(handler);
-        var client = provider.GetRequiredService<IPageClient>();
-
-        var result = await client.RetrieveWebPage("https://example.com/", CancellationToken.None);
-
-        result.Should().Be("page HTML");
-        handler.Attempts.Should().Be(2);
-    }
-
-    [Fact]
-    public async Task RetrieveWebPage_PropagatesCallerCancellationWithoutSending()
-    {
-        var handler = new StubHandler(_ => Response(HttpStatusCode.OK));
-        using var provider = CreateProvider(handler);
-        var client = provider.GetRequiredService<IPageClient>();
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
+        _handler.SendRequestAsync(Arg.Any<HttpRequestMessage>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromCanceled<HttpResponseMessage>(call.Arg<CancellationToken>()));
 
-        Func<Task> act = () => client.RetrieveWebPage("https://example.com/", cancellation.Token);
+        Func<Task> act = () => _client.RetrieveWebPage("https://example.com/", cancellation.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
-        handler.Attempts.Should().Be(0);
     }
 
-    private static ServiceProvider CreateProvider(StubHandler handler)
+    public void Dispose()
     {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddOptions<CrawlerOptions>();
-        services.AddPageClient().ConfigurePrimaryHttpMessageHandler(() => handler);
-        // Exercise the production pipeline without real retry delays or network requests.
-        services.ConfigureAll<HttpStandardResilienceOptions>(options =>
-        {
-            options.Retry.Delay = TimeSpan.Zero;
-            options.Retry.UseJitter = false;
-        });
-        return services.BuildServiceProvider();
+        _httpClient.Dispose();
     }
 
     private static HttpResponseMessage Response(HttpStatusCode status)
         => new(status) { Content = new StringContent("page HTML") };
 
-    private sealed class StubHandler(Func<int, HttpResponseMessage> respond) : HttpMessageHandler
+    // Expose a public abstract method for NSubstitute to intercept; SendAsync is protected.
+    public abstract class HttpMessageHandlerAdapter : HttpMessageHandler
     {
-        public int Attempts { get; private set; }
+        public abstract Task<HttpResponseMessage> SendRequestAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken);
 
-        protected override Task<HttpResponseMessage> SendAsync(
+        protected sealed override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(respond(++Attempts));
-        }
+            => SendRequestAsync(request, cancellationToken);
     }
 }

@@ -7,14 +7,21 @@ namespace MonzoWebCrawler.UnitTests.Validation;
 
 public class UriValidatorTests
 {
+    private readonly UriValidatorOptions _options;
+    private readonly UriValidator _validator;
+
+    public UriValidatorTests()
+    {
+        _options = new UriValidatorOptions();
+        _validator = new UriValidator(NullLogger<UriValidator>.Instance, Options.Create(_options));
+    }
+
     [Theory]
     [InlineData("http://crawlme.monzo.com/")]
     [InlineData("https://crawlme.monzo.com/contact.html")]
     public void ValidateUri_AcceptsAbsoluteHttpUrls(string input)
     {
-        var validator = CreateValidator(new UriValidatorOptions());
-
-        var result = validator.ValidateUri(input);
+        var result = _validator.ValidateUri(input);
 
         result.Should().Be(new Uri(input));
     }
@@ -27,9 +34,7 @@ public class UriValidatorTests
     [InlineData("mailto:hello@example.com")]
     public void ValidateUri_RejectsInvalidOrUnsupportedUrls(string input)
     {
-        var validator = CreateValidator(new UriValidatorOptions());
-
-        var result = validator.ValidateUri(input);
+        var result = _validator.ValidateUri(input);
 
         result.Should().BeNull();
     }
@@ -40,9 +45,9 @@ public class UriValidatorTests
     [InlineData("ftp://example.com/file", false)]
     public void ValidateUri_UsesConfiguredSchemes(string input, bool expectedAllowed)
     {
-        var validator = CreateValidator(new UriValidatorOptions { AllowedSchemes = ["HTTPS"] });
+        _options.AllowedSchemes = ["HTTPS"];
 
-        var result = validator.ValidateUri(input);
+        var result = _validator.ValidateUri(input);
 
         (result is not null).Should().Be(expectedAllowed);
     }
@@ -57,11 +62,8 @@ public class UriValidatorTests
     [InlineData("", false)]
     public void ValidateSubdomain_UsesConfiguredExactHost(string host, bool expectedAllowed)
     {
-        var validator = CreateValidator(new UriValidatorOptions { AllowedHost = "docs.example.com" });
+        _options.AllowedHost = "docs.example.com";
 
-        validator.ValidateSubdomain(host).Should().Be(expectedAllowed);
+        _validator.ValidateSubdomain(host).Should().Be(expectedAllowed);
     }
-
-    private static UriValidator CreateValidator(UriValidatorOptions options)
-        => new(NullLogger<UriValidator>.Instance, Options.Create(options));
 }

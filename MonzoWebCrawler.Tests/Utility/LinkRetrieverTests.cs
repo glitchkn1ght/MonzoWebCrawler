@@ -1,14 +1,20 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using MonzoWebCrawler.Utility;
 
-namespace MonzoWebCrawler.UnitTests;
+namespace MonzoWebCrawler.UnitTests.Utility;
 
 public class LinkRetrieverTests
 {
+    private readonly LinkRetriever _retriever;
+
+    public LinkRetrieverTests()
+    {
+        _retriever = new LinkRetriever(NullLogger<LinkRetriever>.Instance);
+    }
+
     [Fact]
     public async Task RetrievePageLinks_ResolvesLinksAgainstCurrentPageAndIgnoresAnchorsWithoutHref()
     {
-        var retriever = new LinkRetriever(NullLogger<LinkRetriever>.Instance);
         var pageUri = new Uri("https://crawlme.monzo.com/guides/index.html");
         const string html = """
             <html>
@@ -21,7 +27,7 @@ public class LinkRetrieverTests
             </html>
             """;
 
-        var links = await retriever.RetrievePageLinks(
+        var links = await _retriever.RetrievePageLinks(
             pageUri, html, CancellationToken.None);
 
         var actualUrls = links.Select(link => link.Href).OrderBy(url => url).ToArray();

@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MonzoWebCrawler.Logging;
 
-internal static partial class CrawlerLog
+internal static partial class CrawlerLogging
 {
     [LoggerMessage(EventId = 1001, Level = LogLevel.Error,
         Message = "Could not create URI for input {Input}")]
@@ -21,8 +21,8 @@ internal static partial class CrawlerLog
     public static partial void HtmlUnavailable(this ILogger logger, Uri uri);
 
     [LoggerMessage(EventId = 4002, Level = LogLevel.Information,
-        Message = "Found {Count} unique links on page {Title}")]
-    public static partial void LinksFound(this ILogger logger, int count, string? title);
+        Message = "Found {Count} unique links on page {Uri}")]
+    public static partial void LinksFound(this ILogger logger, int count, Uri uri);
 
     [LoggerMessage(EventId = 5003, Level = LogLevel.Error,
         Message = "Crawl starting at {StartingUri} failed")]

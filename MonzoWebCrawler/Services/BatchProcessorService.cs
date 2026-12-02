@@ -8,16 +8,16 @@ namespace MonzoWebCrawler.Services;
 
 public interface IBatchProcessorService
 {
-    Task<HashSet<IHtmlAnchorElement>> ProcessAsync(
+    Task<HashSet<Page>> ProcessAsync(
         IEnumerable<Uri> urls, CancellationToken cancellationToken);
 }
 
 public class BatchProcessorService(
     IPageClient crawlClient,
-    ILinkRetriever linkRetriever,
+    IPageMapper pageMapper,
     ILogger<BatchProcessorService> logger) : IBatchProcessorService
 {
-    public async Task<HashSet<IHtmlAnchorElement>> ProcessAsync(
+    public async Task<HashSet<Page>> ProcessAsync(
         IEnumerable<Uri> urls,
         CancellationToken cancellationToken)
     {
@@ -28,7 +28,7 @@ public class BatchProcessorService(
         }).ToArray();
 
         var responses = await Task.WhenAll(tasks);
-        var links = new List<IHtmlAnchorElement>();
+        List<Page> pages = new List<Page>();
 
         foreach (var response in responses)
         {
@@ -40,12 +40,12 @@ public class BatchProcessorService(
                 continue;
             }
 
-            var pageLinks = await linkRetriever.RetrievePageLinks(
+            var page = await pageMapper.MapPage(
                 response.Uri, response.Result, cancellationToken);
-
-            links.AddRange(pageLinks);
+            
+            pages.Add(page);
         }
 
-        return [.. links];
+        return pages.ToHashSet();
     }
 }

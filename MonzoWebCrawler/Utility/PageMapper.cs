@@ -6,15 +6,15 @@ using MonzoWebCrawler.Logging;
 
 namespace MonzoWebCrawler.Utility;
 
-public interface ILinkRetriever
+public interface IPageMapper
 {
-    Task<HashSet<IHtmlAnchorElement>> RetrievePageLinks(
+    public Task<Page> MapPage(
         Uri uriVisited, string html, CancellationToken cancellationToken);
 }
 
-public class LinkRetriever(ILogger<LinkRetriever> logger) : ILinkRetriever
+public class PageMapper(ILogger<PageMapper> logger) : IPageMapper
 {
-    public async Task<HashSet<IHtmlAnchorElement>> RetrievePageLinks(Uri uriVisited, string html, CancellationToken cancellationToken)
+    public async Task<Page> MapPage(Uri uriVisited, string html, CancellationToken cancellationToken)
     {
         using var context = BrowsingContext.New(Configuration.Default);
 
@@ -24,17 +24,18 @@ public class LinkRetriever(ILogger<LinkRetriever> logger) : ILinkRetriever
                 .Content(html),
             cancellationToken);
 
-        string? title = document.QuerySelector("title")?.TextContent;
-        Console.WriteLine($"Page Visited: {title}");
-
         var linksOnCurrentPage = document.QuerySelectorAll<IHtmlAnchorElement>("a[href]");
         var uniqueLinks = linksOnCurrentPage
             .DistinctBy(x => x.Href)
             .OrderBy(x => x.Href)
             .ToHashSet();
 
-        logger.LinksFound(uniqueLinks.Count, title);
+        logger.LinksFound(uniqueLinks.Count, uriVisited);
 
-        return uniqueLinks;
+        return new Page
+        {
+            Uri = uriVisited,
+            Links = uniqueLinks
+        };
     }
 }

@@ -9,44 +9,62 @@ namespace MonzoWebCrawler.UnitTests.Services;
 public class BatchProcessorServiceTests
 {
     private readonly IPageClient _client;
-    private readonly ILinkRetriever _retriever;
+    private readonly IPageMapper _mapper;
     private readonly BatchProcessorService _processor;
 
     public BatchProcessorServiceTests()
     {
         _client = Substitute.For<IPageClient>();
-        _retriever = Substitute.For<ILinkRetriever>();
+        _mapper = Substitute.For<IPageMapper>();
         _processor = new BatchProcessorService(
-            _client, _retriever, NullLogger<BatchProcessorService>.Instance);
+            _client, _mapper, NullLogger<BatchProcessorService>.Instance);
     }
 
     [Fact]
-    public async Task ProcessAsync_ExtractsSuccessfulPagesAndSkipsFailedPages()
+    public async Task ProcessAsync_MapsSuccessfulPagesAndSkipsFailedPages()
     {
         var successfulUri = new Uri("https://crawlme.monzo.com/guides/index.html");
         var failedUri = new Uri("https://crawlme.monzo.com/missing.html");
         using var cancellation = new CancellationTokenSource();
-
-        var link = Substitute.For<IHtmlAnchorElement>();
+        var page = new Page { Uri = successfulUri, Links = [Substitute.For<IHtmlAnchorElement>()] };
 
         _client.RetrieveWebPage(successfulUri.ToString(), cancellation.Token)
             .Returns(Task.FromResult("page HTML"));
-
         _client.RetrieveWebPage(failedUri.ToString(), cancellation.Token)
             .Returns(Task.FromResult(string.Empty));
+        _mapper.MapPage(successfulUri, "page HTML", cancellation.Token)
+            .Returns(Task.FromResult(page));
 
-        _retriever.RetrievePageLinks(successfulUri, "page HTML", cancellation.Token)
-            .Returns(Task.FromResult(new HashSet<IHtmlAnchorElement> { link }));
-
-        var links = await _processor.ProcessAsync(
+        var pages = await _processor.ProcessAsync(
             [successfulUri, failedUri], cancellation.Token);
 
-        links.Should().ContainSingle().Which.Should().BeSameAs(link);
-
+        pages.Should().ContainSingle().Which.Should().BeSameAs(page);
         await _client.Received(1).RetrieveWebPage(successfulUri.ToString(), cancellation.Token);
         await _client.Received(1).RetrieveWebPage(failedUri.ToString(), cancellation.Token);
+        await _mapper.Received(1).MapPage(successfulUri, "page HTML", cancellation.Token);
+        await _mapper.ReceivedWithAnyArgs(1).MapPage(default!, default!, default);
+    }
 
-        await _retriever.Received(1).RetrievePageLinks(successfulUri, "page HTML", cancellation.Token);
-        await _retriever.ReceivedWithAnyArgs(1).RetrievePageLinks(default!, default!, default);
+    [Fact]
+    public async Task ProcessAsync_ReturnsEachMappedPageWithItsOwnLinks()
+    {
+        var firstUri = new Uri("https://crawlme.monzo.com/first.html");
+        var secondUri = new Uri("https://crawlme.monzo.com/second.html");
+        var firstPage = new Page { Uri = firstUri, Links = [Substitute.For<IHtmlAnchorElement>()] };
+        var secondPage = new Page { Uri = secondUri, Links = [Substitute.For<IHtmlAnchorElement>()] };
+        _client.RetrieveWebPage(firstUri.ToString(), CancellationToken.None)
+            .Returns(Task.FromResult("first HTML"));
+        _client.RetrieveWebPage(secondUri.ToString(), CancellationToken.None)
+            .Returns(Task.FromResult("second HTML"));
+        _mapper.MapPage(firstUri, "first HTML", CancellationToken.None).Returns(Task.FromResult(firstPage));
+        _mapper.MapPage(secondUri, "second HTML", CancellationToken.None).Returns(Task.FromResult(secondPage));
+
+        var pages = await _processor.ProcessAsync([firstUri, secondUri], CancellationToken.None);
+
+        pages.Should().HaveCount(2);
+        pages.Should().Contain(page => ReferenceEquals(page, firstPage));
+        pages.Should().Contain(page => ReferenceEquals(page, secondPage));
+        await _mapper.Received(1).MapPage(firstUri, "first HTML", CancellationToken.None);
+        await _mapper.Received(1).MapPage(secondUri, "second HTML", CancellationToken.None);
     }
 }

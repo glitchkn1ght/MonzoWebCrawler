@@ -36,11 +36,12 @@ public class CrawlService(
                     batch.Add(pending.Dequeue());
                 }
 
-                var links = await batchProcessor.ProcessAsync(batch, cancellationToken);
-                ProcessLinks(links);
+                var pages = await batchProcessor.ProcessAsync(batch, cancellationToken);
+                ProcessPages(pages);
             }
             Console.WriteLine($"Found {Discovered.Count} distinct pages overall. ");
             Console.WriteLine("Results complete");
+            Console.ReadLine();
         }
 
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -54,9 +55,22 @@ public class CrawlService(
         }
     }
 
-    private void ProcessLinks(HashSet<IHtmlAnchorElement> uniqueLinks)
+    private void ProcessPages(HashSet<Page> pages)
     {
-        foreach (var link in uniqueLinks)
+        foreach (var page in pages) 
+        {
+            Console.WriteLine($"Uri visited: {page.Uri} has {page.Links.Count} distinct links:");
+
+            ProcessLinks(page.Links);
+        }
+
+        Console.WriteLine("---------------------------------------------------------");
+        Console.WriteLine("---------------------------------------------------------");
+    }
+
+    private void ProcessLinks(HashSet<IHtmlAnchorElement> pageLinks)
+    {
+        foreach (var link in pageLinks)
         {
             var href = link.Href;
             Console.WriteLine($"\t {href}");

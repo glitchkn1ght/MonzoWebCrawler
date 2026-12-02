@@ -21,7 +21,7 @@ builder.Services.AddUriValidatorOptions(builder.Configuration);
 builder.Services.AddTransient<IUriValidator, UriValidator>();
 builder.Services.AddTransient<CrawlService>();
 builder.Services.AddTransient<IBatchProcessorService, BatchProcessorService>();
-builder.Services.AddTransient<ILinkRetriever, LinkRetriever>();
+builder.Services.AddTransient<IPageMapper, PageMapper>();
 
 builder.Services.AddPageClient();
 

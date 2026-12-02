@@ -1,43 +1,52 @@
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using MonzoWebCrawler.Clients;
+using WireMock.RequestBuilders;
+using WireMock.ResponseBuilders;
+using WireMock.Server;
 
 namespace MonzoWebCrawler.UnitTests.Clients;
 
 public class PageClientTests : IDisposable
 {
-    private readonly HttpMessageHandlerAdapter _handler;
+    private readonly WireMockServer _server;
     private readonly HttpClient _httpClient;
     private readonly PageClient _client;
+    private readonly string _pageUrl;
 
     public PageClientTests()
     {
-        _handler = Substitute.For<HttpMessageHandlerAdapter>();
-        _handler.SendRequestAsync(Arg.Any<HttpRequestMessage>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(Response(HttpStatusCode.OK)));
-        _httpClient = new HttpClient(_handler);
+        _server = WireMockServer.Start();
+        _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
         _client = new PageClient(NullLogger<PageClient>.Instance, _httpClient);
+        _pageUrl = $"{_server.Urls[0]}/page";
     }
 
     [Fact]
     public async Task RetrieveWebPage_ReturnsResponseBody()
     {
-        var result = await _client.RetrieveWebPage("https://example.com/", CancellationToken.None);
+        _server.Given(Request.Create().WithPath("/page").UsingGet())
+            .RespondWith(Response.Create()
+                .WithStatusCode(HttpStatusCode.OK)
+                .WithHeader("Content-Type", "text/html")
+                .WithBody("page HTML"));
+
+        var result = await _client.RetrieveWebPage(_pageUrl, CancellationToken.None);
 
         result.Should().Be("page HTML");
-        await _handler.Received().SendRequestAsync(
-            Arg.Is<HttpRequestMessage>(request =>
-                request.Method == HttpMethod.Get && request.RequestUri == new Uri("https://example.com/")),
-            Arg.Any<CancellationToken>());
+        _server.FindLogEntries(Request.Create().WithPath("/page").UsingGet())
+            .Should().ContainSingle();
     }
 
     [Fact]
     public async Task RetrieveWebPage_ReturnsEmptyForUnsuccessfulResponse()
     {
-        _handler.SendRequestAsync(Arg.Any<HttpRequestMessage>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(Response(HttpStatusCode.NotFound)));
+        _server.Given(Request.Create().WithPath("/page").UsingGet())
+            .RespondWith(Response.Create()
+                .WithStatusCode(HttpStatusCode.NotFound)
+                .WithBody("Page not found"));
 
-        var result = await _client.RetrieveWebPage("https://example.com/", CancellationToken.None);
+        var result = await _client.RetrieveWebPage(_pageUrl, CancellationToken.None);
 
         result.Should().BeEmpty();
     }
@@ -45,10 +54,10 @@ public class PageClientTests : IDisposable
     [Fact]
     public async Task RetrieveWebPage_ReturnsEmptyForRequestFailure()
     {
-        _handler.SendRequestAsync(Arg.Any<HttpRequestMessage>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<HttpResponseMessage>(new HttpRequestException("Connection reset")));
+        // Stop the local server to exercise a real connection failure.
+        _server.Stop();
 
-        var result = await _client.RetrieveWebPage("https://example.com/", CancellationToken.None);
+        var result = await _client.RetrieveWebPage(_pageUrl, CancellationToken.None);
 
         result.Should().BeEmpty();
     }
@@ -58,10 +67,8 @@ public class PageClientTests : IDisposable
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        _handler.SendRequestAsync(Arg.Any<HttpRequestMessage>(), Arg.Any<CancellationToken>())
-            .Returns(call => Task.FromCanceled<HttpResponseMessage>(call.Arg<CancellationToken>()));
 
-        Func<Task> act = () => _client.RetrieveWebPage("https://example.com/", cancellation.Token);
+        Func<Task> act = () => _client.RetrieveWebPage(_pageUrl, cancellation.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
@@ -69,19 +76,6 @@ public class PageClientTests : IDisposable
     public void Dispose()
     {
         _httpClient.Dispose();
-    }
-
-    private static HttpResponseMessage Response(HttpStatusCode status)
-        => new(status) { Content = new StringContent("page HTML") };
-
-    // Expose a public abstract method for NSubstitute to intercept; SendAsync is protected.
-    public abstract class HttpMessageHandlerAdapter : HttpMessageHandler
-    {
-        public abstract Task<HttpResponseMessage> SendRequestAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken);
-
-        protected sealed override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
-            => SendRequestAsync(request, cancellationToken);
+        _server.Dispose();
     }
 }

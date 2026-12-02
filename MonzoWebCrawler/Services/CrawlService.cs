@@ -39,7 +39,7 @@ public class CrawlService(
                 var links = await batchProcessor.ProcessAsync(batch, cancellationToken);
                 ProcessLinks(links);
             }
-            Console.WriteLine($"Found {Discovered.Count} distinct pages");
+            Console.WriteLine($"Found {Discovered.Count} distinct pages overall. ");
             Console.WriteLine("Results complete");
         }
 

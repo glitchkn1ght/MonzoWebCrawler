@@ -34,3 +34,24 @@ limit and a 10-second per-attempt limit. The earliest deadline wins, so the
 configured default of 10 seconds can stop the operation before all retries run.
 Caller cancellation is propagated. The existing page client returns an empty
 string after a non-success response or an exhausted non-cancellation failure.
+
+The retry predicate explicitly permits only HTTP 408, 429, and 5xx responses,
+network failures without an HTTP status, and attempt timeouts. Other HTTP errors,
+such as 400, 401, 403, and 404, are returned without retrying. The same status
+filter applies when an HttpRequestException contains an HTTP status code.
+
+### File logging
+
+Application and HTTP/Polly diagnostics are routed through Serilog to
+`logs/crawler-YYYYMMDD.log`, relative to the process's working directory.
+Explicit `Console.WriteLine` output remains in the console.
+
+Configure logging using the `Serilog` section in appsettings. Development uses
+Debug, Staging Warning, and Production Error as their default minimum levels;
+shared settings use Information, with Microsoft categories at Warning.
+HTTP and Polly messages are retained in the file when their log level is enabled.
+
+Files roll daily and at 10 MB. The most recent 14 files are retained, and the
+host disposes the logger and flushes pending events when it exits.
+The `logs` directory is already ignored by Git. The sink path and retention
+settings can be overridden in environment-specific settings files.

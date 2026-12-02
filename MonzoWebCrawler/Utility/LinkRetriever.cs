@@ -25,10 +25,13 @@ public class LinkRetriever(ILogger<LinkRetriever> logger) : ILinkRetriever
             cancellationToken);
 
         string? title = document.QuerySelector("title")?.TextContent;
-        Console.WriteLine($"Page Visited {title}");
+        Console.WriteLine($"Page Visited: {title}");
 
         var linksOnCurrentPage = document.QuerySelectorAll<IHtmlAnchorElement>("a[href]");
-        var uniqueLinks = linksOnCurrentPage.OrderBy(x => x.Href).ToHashSet();
+        var uniqueLinks = linksOnCurrentPage
+            .DistinctBy(x => x.Href)
+            .OrderBy(x => x.Href)
+            .ToHashSet();
 
         logger.LinksFound(uniqueLinks.Count, title);
 

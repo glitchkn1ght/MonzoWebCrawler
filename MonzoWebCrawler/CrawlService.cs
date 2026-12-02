@@ -6,7 +6,7 @@ using System.Collections;
 namespace MonzoWebCrawler;
 
 //naming things is hard. 
-public class CrawlService(ILogger<CrawlService> logger, CrawlClient crawlClient, PageBuilder pageBuilder)
+public class CrawlService(ILogger<CrawlService> logger, CrawlClient crawlClient, LinkRetriever pageBuilder)
 {
     public async Task Crawl(Uri startingUri, CancellationToken cancellationToken)
     {
@@ -30,14 +30,23 @@ public class CrawlService(ILogger<CrawlService> logger, CrawlClient crawlClient,
                     continue;
                 }
 
-                var results = await pageBuilder.BuildPage(startingUri, htmlResult.Value, cancellationToken);
+                var uniqueLinks = await pageBuilder.RetriveLinks(startingUri, htmlResult.Value, cancellationToken);
 
-                foreach (var link in results.Value!.Links)
+                foreach (var link in uniqueLinks)
                 {
-                    if (!discovered.Contains(link))
+                    var href = link.Href;
+                    Console.WriteLine($"\t {href}");
+
+                    //refactor this to reduce nesting.
+                    if (UriValidator.ValidateSubdomain(link.Host))
                     {
-                        discovered.Add(link);
-                        pending.Enqueue(link);
+                        var uri = UriValidator.ValidateUri(href);
+
+                        if ((uri != null) && (!discovered.Contains(uri)))
+                        {
+                            discovered.Add(uri);
+                            pending.Enqueue(uri);
+                        }
                     }
                 }
             }

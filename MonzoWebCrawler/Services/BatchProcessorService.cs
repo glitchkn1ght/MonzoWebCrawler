@@ -1,5 +1,6 @@
 using AngleSharp.Html.Dom;
 using Microsoft.Extensions.Logging;
+using MonzoWebCrawler.Logging;
 using MonzoWebCrawler.Clients;
 using MonzoWebCrawler.Utility;
 
@@ -35,7 +36,7 @@ public class BatchProcessorService(
 
             if (response.Result == string.Empty)
             {
-                logger.LogError("Could not retrieve HTML from {Uri}", response.Uri);
+                logger.HtmlUnavailable(response.Uri);
                 continue;
             }
 

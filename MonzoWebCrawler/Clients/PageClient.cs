@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using MonzoWebCrawler.Logging;
 
 namespace MonzoWebCrawler.Clients;
 
@@ -30,7 +31,7 @@ public class PageClient(ILogger<PageClient> logger, HttpClient client) : IPageCl
 
         catch (Exception ex) 
         {
-            logger.LogError("Exception thrown in Crawl Client {Ex}", ex);
+            logger.PageRequestFailed(ex, uri);
             return string.Empty; 
         }
     }

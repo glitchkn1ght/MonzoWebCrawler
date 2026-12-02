@@ -2,6 +2,7 @@ using AngleSharp;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using Microsoft.Extensions.Logging;
+using MonzoWebCrawler.Logging;
 
 namespace MonzoWebCrawler.Utility;
 
@@ -29,7 +30,7 @@ public class LinkRetriever(ILogger<LinkRetriever> logger) : ILinkRetriever
         var linksOnCurrentPage = document.QuerySelectorAll<IHtmlAnchorElement>("a[href]");
         var uniqueLinks = linksOnCurrentPage.OrderBy(x => x.Href).ToHashSet();
 
-        logger.LogInformation("Found {N} unique links on page {Title}", uniqueLinks.Count, title);
+        logger.LinksFound(uniqueLinks.Count, title);
 
         return uniqueLinks;
     }

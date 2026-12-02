@@ -1,5 +1,6 @@
 using AngleSharp.Html.Dom;
 using Microsoft.Extensions.Logging;
+using MonzoWebCrawler.Logging;
 using Microsoft.Extensions.Options;
 using MonzoWebCrawler.Config;
 using MonzoWebCrawler.Validation;
@@ -48,7 +49,7 @@ public class CrawlService(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "RetrieveWebPage failed");
+            logger.CrawlFailed(ex, startingUri);
             throw;
         }
     }

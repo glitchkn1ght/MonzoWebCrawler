@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using MonzoWebCrawler.Logging;
 using Microsoft.Extensions.Options;
 using MonzoWebCrawler.Config;
 
@@ -19,13 +20,13 @@ public class UriValidator(
     {
         if (!Uri.TryCreate(input, UriKind.Absolute, out var uri))
         {
-            logger.LogError("Could not create uri for input {Input}", input);
+            logger.InvalidUri(input);
             return null;
         }
 
         if (!options.Value.AllowedSchemes.Contains(uri.Scheme, StringComparer.OrdinalIgnoreCase))
         {
-            logger.LogInformation("Encountered unsupported scheme {Scheme} for input {Input}", uri.Scheme, uri);
+            logger.UnsupportedScheme(uri.Scheme, uri);
             return null;
         }
 

@@ -1,6 +1,7 @@
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace MonzoWebCrawler.Tests;
 
@@ -26,7 +27,8 @@ public class CrawlServiceTests
             batches.Add(urls.ToArray());
             return Task.FromResult(batches.Count == 1 ? links : new HashSet<IHtmlAnchorElement>());
         });
-        var crawler = new CrawlService(NullLogger<CrawlService>.Instance, processor);
+        var crawler = new CrawlService(
+            NullLogger<CrawlService>.Instance, processor, Options.Create(new CrawlerOptions()));
 
         await crawler.Crawl(startingUri, cancellation.Token);
 
@@ -41,7 +43,8 @@ public class CrawlServiceTests
         var failure = new HttpRequestException("Request failed");
         var processor = new StubBatchProcessor((_, _) =>
             Task.FromException<HashSet<IHtmlAnchorElement>>(failure));
-        var crawler = new CrawlService(NullLogger<CrawlService>.Instance, processor);
+        var crawler = new CrawlService(
+            NullLogger<CrawlService>.Instance, processor, Options.Create(new CrawlerOptions()));
 
         var actual = await Assert.ThrowsAsync<HttpRequestException>(() =>
             crawler.Crawl(new Uri("https://crawlme.monzo.com/"), CancellationToken.None));

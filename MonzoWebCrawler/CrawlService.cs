@@ -1,11 +1,15 @@
 using AngleSharp.Html.Dom;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using MonzoWebCrawler.Validator;
 
 namespace MonzoWebCrawler;
 
 //naming things is hard. 
-public class CrawlService(ILogger<CrawlService> logger, ICrawlBatchProcessor batchProcessor)
+public class CrawlService(
+    ILogger<CrawlService> logger,
+    ICrawlBatchProcessor batchProcessor,
+    IOptions<CrawlerOptions> options)
 {
     Queue<Uri> pending = new Queue<Uri>();
     HashSet<Uri> Discovered = [];
@@ -17,7 +21,7 @@ public class CrawlService(ILogger<CrawlService> logger, ICrawlBatchProcessor bat
             pending.Enqueue(startingUri);
             Discovered.Add(startingUri);
 
-            const int batchSize = 4;
+            var batchSize = options.Value.BatchSize;
 
             while (pending.Count > 0)
             {

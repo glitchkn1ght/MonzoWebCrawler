@@ -12,7 +12,11 @@ public static class PageClientServiceCollectionExtensions
 {
     public static IHttpClientBuilder AddPageClient(this IServiceCollection services)
     {
-        var builder = services.AddHttpClient<IPageClient, PageClient>();
+        var builder = services.AddHttpClient<IPageClient, PageClient>()
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = false
+            });
 
         builder.AddStandardResilienceHandler().Configure((options, provider) =>
         {

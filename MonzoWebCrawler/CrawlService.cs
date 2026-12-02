@@ -1,11 +1,11 @@
 using AngleSharp.Html.Dom;
 using Microsoft.Extensions.Logging;
-using MonzoWebCrawler.Builders;
+using MonzoWebCrawler.Validator;
 
 namespace MonzoWebCrawler;
 
 //naming things is hard. 
-public class CrawlService(ILogger<CrawlService> logger, CrawlBatchProcessor batchProcessor)
+public class CrawlService(ILogger<CrawlService> logger, ICrawlBatchProcessor batchProcessor)
 {
     Queue<Uri> pending = new Queue<Uri>();
     HashSet<Uri> Discovered = [];
@@ -42,12 +42,12 @@ public class CrawlService(ILogger<CrawlService> logger, CrawlBatchProcessor batc
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Crawl failed");
+            logger.LogError(ex, "RetrieveWebPage failed");
             throw;
         }
     }
 
-    private void ProcessLinks(IEnumerable<IHtmlAnchorElement> uniqueLinks)
+    private void ProcessLinks(HashSet<IHtmlAnchorElement> uniqueLinks)
     {
         foreach (var link in uniqueLinks)
         {

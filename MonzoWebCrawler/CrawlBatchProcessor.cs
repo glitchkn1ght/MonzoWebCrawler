@@ -5,18 +5,24 @@ using MonzoWebCrawler.Clients;
 
 namespace MonzoWebCrawler;
 
-public class CrawlBatchProcessor(
-    CrawlClient crawlClient,
-    LinkRetriever linkRetriever,
-    ILogger<CrawlBatchProcessor> logger)
+public interface ICrawlBatchProcessor
 {
-    public async Task<IReadOnlyList<IHtmlAnchorElement>> ProcessAsync(
+    Task<HashSet<IHtmlAnchorElement>> ProcessAsync(
+        IEnumerable<Uri> urls, CancellationToken cancellationToken);
+}
+
+public class CrawlBatchProcessor(
+    ICrawlClient crawlClient,
+    ILinkRetriever linkRetriever,
+    ILogger<CrawlBatchProcessor> logger) : ICrawlBatchProcessor
+{
+    public async Task<HashSet<IHtmlAnchorElement>> ProcessAsync(
         IEnumerable<Uri> urls,
         CancellationToken cancellationToken)
     {
         var tasks = urls.Select(async uri =>
         {
-            var result = await crawlClient.Crawl(uri.ToString(), cancellationToken);
+            var result = await crawlClient.RetrieveWebPage(uri.ToString(), cancellationToken);
             return (Uri: uri, Result: result);
         }).ToArray();
 
@@ -27,18 +33,18 @@ public class CrawlBatchProcessor(
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (!response.Result.IsSuccess)
+            if (response.Result == string.Empty)
             {
                 logger.LogError("Could not retrieve HTML from {Uri}", response.Uri);
                 continue;
             }
 
             var pageLinks = await linkRetriever.RetrievePageLinks(
-                response.Uri, response.Result.Value, cancellationToken);
+                response.Uri, response.Result, cancellationToken);
 
             links.AddRange(pageLinks);
         }
 
-        return links;
+        return links.ToHashSet();
     }
 }

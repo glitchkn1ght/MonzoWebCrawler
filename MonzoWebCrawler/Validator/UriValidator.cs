@@ -1,6 +1,6 @@
 ﻿using MonzoWebCrawler.Contracts;
 
-namespace MonzoWebCrawler.Builders;
+namespace MonzoWebCrawler.Validator;
 
 public static class UriValidator
 {

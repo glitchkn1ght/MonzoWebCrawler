@@ -1,15 +1,15 @@
-﻿using Microsoft.Extensions.Logging;
-using MonzoWebCrawler.Contracts;
-using System;
-using System.Collections.Generic;
-using System.Text;
+using Microsoft.Extensions.Logging;
 
 namespace MonzoWebCrawler.Clients;
 
-public class CrawlClient(ILogger<CrawlClient> logger, HttpClient client)
+public interface ICrawlClient
 {
+    Task<string> RetrieveWebPage(string uri, CancellationToken cancellationToken);
+}
 
-    public async Task<Result<string>> Crawl(string uri, CancellationToken cancellationToken)
+public class CrawlClient(ILogger<CrawlClient> logger, HttpClient client) : ICrawlClient
+{
+    public async Task<string> RetrieveWebPage(string uri, CancellationToken cancellationToken)
     {
         try
         {
@@ -18,7 +18,7 @@ public class CrawlClient(ILogger<CrawlClient> logger, HttpClient client)
             if (!response.IsSuccessStatusCode)
             {
                 //add more error detail
-                return new Error { Code = response.StatusCode.ToString(), Detail = "Request failed" };
+                return string.Empty;
             }
 
             return await response.Content.ReadAsStringAsync();

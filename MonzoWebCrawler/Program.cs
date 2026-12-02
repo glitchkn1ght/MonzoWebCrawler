@@ -7,10 +7,10 @@ using MonzoWebCrawler.Clients;
 var builder = Host.CreateApplicationBuilder();
 
 builder.Services.AddTransient<CrawlService>();
-builder.Services.AddTransient<CrawlBatchProcessor>();
-builder.Services.AddTransient<LinkRetriever>();
+builder.Services.AddTransient<ICrawlBatchProcessor, CrawlBatchProcessor>();
+builder.Services.AddTransient<ILinkRetriever, LinkRetriever>();
 
-builder.Services.AddHttpClient<CrawlClient>(client =>
+builder.Services.AddHttpClient<ICrawlClient, CrawlClient>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(10);
 }); 

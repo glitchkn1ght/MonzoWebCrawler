@@ -1,13 +1,17 @@
-﻿using AngleSharp;
+using AngleSharp;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
-using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging;
-using MonzoWebCrawler.Contracts;
 
 namespace MonzoWebCrawler.Builders;
 
-public class LinkRetriever(ILogger<LinkRetriever> logger)
+public interface ILinkRetriever
+{
+    Task<HashSet<IHtmlAnchorElement>> RetrievePageLinks(
+        Uri uriVisited, string html, CancellationToken cancellationToken);
+}
+
+public class LinkRetriever(ILogger<LinkRetriever> logger) : ILinkRetriever
 {
     public async Task<HashSet<IHtmlAnchorElement>> RetrievePageLinks(Uri uriVisited, string html, CancellationToken cancellationToken)
     {

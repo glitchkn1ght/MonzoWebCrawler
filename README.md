@@ -9,14 +9,10 @@
 
 ## Brain dump of considerations
 
-- concurrency - somewhat done, mention the idea of channels in the considerations section here.
-- consistent high perf logging (e.g. eventIds)
 - what to do when cancellation requested. 
-- appSettings driven config - done.
-- start adding tests - done. 
-- naming
 - robots.txt
 - check accessability modifiers
+- add functional tests
+- check logs levels
 - nullability warnings
-- in assumptions talk about not wanting to display duplicate links in a page
 - benchmarking

@@ -26,7 +26,7 @@ public class CrawlService(
 
         if (startingUri == null)
         {
-            return;
+            throw new Exception($"Starting Uri is not valid {options.Value.StartingUrl}");
         }
         try
         {

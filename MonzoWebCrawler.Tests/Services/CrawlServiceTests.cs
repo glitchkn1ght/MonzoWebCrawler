@@ -105,13 +105,14 @@ public class CrawlServiceTests : IDisposable
     [InlineData("https://monzo.com/")]
     [InlineData("https://community.monzo.com/")]
     [InlineData("https://example.com/")]
-    public async Task Crawl_ReturnsWithoutProcessingWhenConfiguredStartingUrlIsInvalid(string url)
+    public async Task Crawl_ThrowsWithoutProcessingWhenConfiguredStartingUrlIsInvalid(string url)
     {
         _crawlerOptions.Value.Returns(_crawlerOptions.Value with { StartingUrl = url });
 
         Func<Task> act = () => _crawler.Crawl(CancellationToken.None);
 
-        await act.Should().NotThrowAsync();
+        await act.Should().ThrowAsync<Exception>()
+            .WithMessage($"Starting Uri is not valid {url}");
         await _processor.DidNotReceiveWithAnyArgs().ProcessAsync(default!, default);
     }
 

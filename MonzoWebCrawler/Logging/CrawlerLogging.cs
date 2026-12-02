@@ -8,7 +8,11 @@ internal static partial class CrawlerLogging
         Message = "Could not create URI for input {Input}")]
     public static partial void InvalidUri(this ILogger logger, string input);
 
-    [LoggerMessage(EventId = 1002, Level = LogLevel.Information,
+    [LoggerMessage(EventId = 1002, Level = LogLevel.Error,
+    Message = "Supplied uri host {Host} does not match allowed subdomain {AllowedSubDomain}")]
+    public static partial void InvalidSubdomain(this ILogger logger, string host, string allowedSubDomain);
+
+    [LoggerMessage(EventId = 1003, Level = LogLevel.Information,
         Message = "Encountered unsupported scheme {Scheme} for URI {RequestedUri}")]
     public static partial void UnsupportedScheme(this ILogger logger, string scheme, Uri requestedUri);
 

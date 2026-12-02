@@ -24,7 +24,7 @@ public class UriValidator(
 
         if (!string.Equals(uri.Host, options.Value.AllowedHost, StringComparison.OrdinalIgnoreCase))
         {
-            //log invalid subdomain
+            logger.InvalidSubdomain(uri.Host, options.Value.AllowedHost);
             return null;
         }
 

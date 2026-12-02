@@ -9,7 +9,7 @@ namespace MonzoWebCrawler.Builders;
 
 public class LinkRetriever(ILogger<LinkRetriever> logger)
 {
-    public async Task<IEnumerable<IHtmlAnchorElement>> RetrieveLinks(Uri uriVisited, string html, CancellationToken cancellationToken)
+    public async Task<HashSet<IHtmlAnchorElement>> RetrievePageLinks(Uri uriVisited, string html, CancellationToken cancellationToken)
     {
         using var context = BrowsingContext.New(Configuration.Default);
 
@@ -23,7 +23,9 @@ public class LinkRetriever(ILogger<LinkRetriever> logger)
         Console.WriteLine($"Page Visited {title}");
 
         var linksOnCurrentPage = document.QuerySelectorAll<IHtmlAnchorElement>("a[href]");
-        var uniqueLinks = linksOnCurrentPage.DistinctBy(x => x.Href).OrderBy(x => x.Href);
+        var uniqueLinks = linksOnCurrentPage.OrderBy(x => x.Href).ToHashSet();
+
+        logger.LogInformation("Found {N} unique links on page {Title}", uniqueLinks.Count, title);
 
         return uniqueLinks;
     }

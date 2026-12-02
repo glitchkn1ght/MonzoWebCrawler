@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using AngleSharp.Html.Dom;
+using Microsoft.Extensions.Logging;
 using MonzoWebCrawler.Builders;
 using MonzoWebCrawler.Clients;
 using System.Collections;
@@ -6,17 +7,18 @@ using System.Collections;
 namespace MonzoWebCrawler;
 
 //naming things is hard. 
-public class CrawlService(ILogger<CrawlService> logger, CrawlClient crawlClient, LinkRetriever pageBuilder)
+public class CrawlService(ILogger<CrawlService> logger, CrawlClient crawlClient, LinkRetriever linkRetriever)
 {
+    Queue<Uri> pending = new Queue<Uri>();
+    HashSet<Uri> Discovered = new HashSet<Uri>();
+
     public async Task Crawl(Uri startingUri, CancellationToken cancellationToken)
     {
         try
         {
-            var pending = new Queue<Uri>();
             pending.Enqueue(startingUri);
 
-            HashSet<Uri> discovered = new HashSet<Uri>();
-            discovered.Add(startingUri);
+            Discovered.Add(startingUri);
 
             while(pending.Count > 0)
             {
@@ -26,31 +28,15 @@ public class CrawlService(ILogger<CrawlService> logger, CrawlClient crawlClient,
 
                 if (!htmlResult.IsSuccess)
                 {
-                    logger.LogInformation("Could not retrieve html from startingUri supplied {startingUri}", startingUri);
+                    logger.LogError("Could not retrieve html from uri supplied {uri}", current);
                     continue;
                 }
 
-                var uniqueLinks = await pageBuilder.RetrieveLinks(startingUri, htmlResult.Value, cancellationToken);
+                var pageLinks = await linkRetriever.RetrievePageLinks(current, htmlResult.Value, cancellationToken);
 
-                foreach (var link in uniqueLinks)
-                {
-                    var href = link.Href;
-                    Console.WriteLine($"\t {href}");
-
-                    //refactor this to reduce nesting.
-                    if (UriValidator.ValidateSubdomain(link.Host))
-                    {
-                        var uri = UriValidator.ValidateUri(href);
-
-                        if ((uri != null) && (!discovered.Contains(uri)))
-                        {
-                            discovered.Add(uri);
-                            pending.Enqueue(uri);
-                        }
-                    }
-                }
+                ProcessLinks(pageLinks);
             }
-            Console.WriteLine($"Found {discovered.Count} distinct pages");
+            Console.WriteLine($"Found {Discovered.Count} distinct pages");
             Console.WriteLine("Results complete");
         }
 
@@ -62,5 +48,26 @@ public class CrawlService(ILogger<CrawlService> logger, CrawlClient crawlClient,
         Console.ReadLine();
         //parse
         //store pages that have been crawled
+    }
+
+    public void ProcessLinks(IEnumerable<IHtmlAnchorElement> uniqueLinks)
+    {
+        foreach (var link in uniqueLinks)
+        {
+            var href = link.Href;
+            Console.WriteLine($"\t {href}");
+
+            //refactor this to reduce nesting.
+            if (UriValidator.ValidateSubdomain(link.Host))
+            {
+                var uri = UriValidator.ValidateUri(href);
+
+                if ((uri != null) && (!Discovered.Contains(uri)))
+                {
+                    Discovered.Add(uri);
+                    pending.Enqueue(uri);
+                }
+            }
+        }
     }
 }

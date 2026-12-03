@@ -9,18 +9,31 @@ public interface IHtmlDocumentParser
     Task<IDocument> Parse(HtmlRequestResult pageRequestResult, CancellationToken cancellationToken);
 }
 
-public class HtmlDocumentParser : IHtmlDocumentParser
+public sealed class HtmlDocumentParser : IHtmlDocumentParser, IDisposable
 {
-    public async Task<IDocument> Parse(HtmlRequestResult pageRequestResult, CancellationToken cancellationToken)
-    {
-        var context = BrowsingContext.New(Configuration.Default);
+    private readonly IBrowsingContext _context = BrowsingContext.New(Configuration.Default);
+    private bool _disposed;
 
-        var document = await context.OpenAsync(
+    public Task<IDocument> Parse(HtmlRequestResult pageRequestResult, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        // The caller owns the returned document; this parser owns its context.
+        return _context.OpenAsync(
             request => request
                 .Address(pageRequestResult.RequestedUri)
                 .Content(pageRequestResult.PageHtml),
             cancellationToken);
+    }
 
-        return document;
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _context.Dispose();
     }
 }

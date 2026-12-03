@@ -10,7 +10,7 @@ namespace MonzoWebCrawler.Mappers;
 public interface IPageResultMapper
 {
     public Task<PageResult> MapPage(
-        HtmlRequestResult pageRequestResult, CancellationToken cancellationToken);
+        HtmlRequestResult htmlResult, CancellationToken cancellationToken);
 }
 
 public class PageResultMapper(ILogger<PageResultMapper> logger, IHtmlDocumentParser htmlDocumentParser) : IPageResultMapper
@@ -39,7 +39,7 @@ public class PageResultMapper(ILogger<PageResultMapper> logger, IHtmlDocumentPar
             };
         }
         
-        var document = await htmlDocumentParser.Parse(htmlResult, cancellationToken);
+        using var document = await htmlDocumentParser.Parse(htmlResult, cancellationToken);
 
         if (document == null)
         {

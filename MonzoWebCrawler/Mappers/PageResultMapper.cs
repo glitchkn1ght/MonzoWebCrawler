@@ -55,7 +55,6 @@ public class PageResultMapper(ILogger<PageResultMapper> logger, IHtmlDocumentPar
 
         var linksOnPage = document.QuerySelectorAll<IHtmlAnchorElement>("a[href]");
         var uniqueLinks = linksOnPage
-            .OrderBy(x => x.Href)
             .Select(x => x.Href)
             .ToHashSet();
 

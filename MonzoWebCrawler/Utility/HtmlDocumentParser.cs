@@ -1,4 +1,4 @@
-﻿using AngleSharp;
+using AngleSharp;
 using AngleSharp.Dom;
 using MonzoWebCrawler.Contracts;
 
@@ -13,9 +13,9 @@ public class HtmlDocumentParser : IHtmlDocumentParser
 {
     public async Task<IDocument> Parse(HtmlRequestResult pageRequestResult, CancellationToken cancellationToken)
     {
-        using var context = BrowsingContext.New(Configuration.Default);
+        var context = BrowsingContext.New(Configuration.Default);
 
-        using var document = await context.OpenAsync(
+        var document = await context.OpenAsync(
             request => request
                 .Address(pageRequestResult.RequestedUri)
                 .Content(pageRequestResult.PageHtml),

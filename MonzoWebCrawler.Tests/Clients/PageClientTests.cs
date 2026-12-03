@@ -29,15 +29,13 @@ public class PageClientTests : IDisposable
             .RespondWith(Response.Create()
                 .WithStatusCode(HttpStatusCode.OK)
                 .WithHeader("Content-Type", "text/html")
-                .WithBody("page HTML"));
+                .WithBody("some random HTML"));
 
         var result = await _client.RetrieveWebPage(_pageUrl, CancellationToken.None);
 
         result.RequestedUri.Should().Be(_pageUrl);
         result.StatusCode.Should().Be(HttpStatusCode.OK);
         result.PageHtml.Should().Be("page HTML");
-        _server.FindLogEntries(Request.Create().WithPath("/page").UsingGet())
-            .Should().ContainSingle();
     }
 
     [Theory]

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MonzoWebCrawler.Config;
 
-public static class OptionsServiceCollectionExtensions
+public static class OptionsExtensions
 {
     public static IServiceCollection AddCrawlerOptions(
         this IServiceCollection services,

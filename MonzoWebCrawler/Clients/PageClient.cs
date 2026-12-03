@@ -23,7 +23,7 @@ public class PageClient(ILogger<PageClient> logger, HttpClient client) : IPageCl
                 RequestedUri = uri,
                 StatusCode = response.StatusCode,
             };
-
+            
             if (!response.IsSuccessStatusCode)
             {
                 //add more error detail

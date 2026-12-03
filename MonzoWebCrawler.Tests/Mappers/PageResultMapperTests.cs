@@ -6,14 +6,14 @@ using MonzoWebCrawler.Contracts;
 using MonzoWebCrawler.Mappers;
 using MonzoWebCrawler.Utility;
 
-namespace MonzoWebCrawler.UnitTests.Utility;
+namespace MonzoWebCrawler.UnitTests.Mappers;
 
-public class PageMapperTests
+public class PageResultMapperTests
 {
     private readonly PageResultMapper _mapper;
     private readonly IHtmlDocumentParser _parser;
 
-    public PageMapperTests()
+    public PageResultMapperTests()
     {
         _parser = Substitute.For<IHtmlDocumentParser>();
         _mapper = new PageResultMapper(NullLogger<PageResultMapper>.Instance, _parser);

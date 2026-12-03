@@ -8,7 +8,7 @@ using Polly.Timeout;
 
 namespace MonzoWebCrawler.Clients;
 
-public static class PageClientServiceCollectionExtensions
+public static class PageClientExtensions
 {
     public static IHttpClientBuilder AddPageClient(this IServiceCollection services)
     {

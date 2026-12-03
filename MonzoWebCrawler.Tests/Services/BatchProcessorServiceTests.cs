@@ -45,7 +45,7 @@ public class BatchProcessorServiceTests
         _mapper.MapPage(successfulResult, cancellation.Token).Returns(Task.FromResult(successfulPage));
         _mapper.MapPage(failedResult, cancellation.Token).Returns(Task.FromResult(failedPage));
 
-        var pages = await _processor.ProcessAsync([successfulUri, failedUri], cancellation.Token);
+        var pages = await _processor.ProcessBatch([successfulUri, failedUri], cancellation.Token);
 
         pages.Should().HaveCount(2);
         pages.Should().Contain(page => ReferenceEquals(page, successfulPage));
@@ -67,7 +67,7 @@ public class BatchProcessorServiceTests
             return Task.FromResult(new HtmlRequestResult { RequestedUri = uri });
         });
 
-        Func<Task> act = () => _processor.ProcessAsync([uri], cancellation.Token);
+        Func<Task> act = () => _processor.ProcessBatch([uri], cancellation.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
         await _mapper.DidNotReceiveWithAnyArgs().MapPage(default!, default);
@@ -101,7 +101,7 @@ public class BatchProcessorServiceTests
         _mapper.MapPage(firstResult, CancellationToken.None).Returns(Task.FromResult(firstPage));
         _mapper.MapPage(secondResult, CancellationToken.None).Returns(Task.FromResult(secondPage));
 
-        var pages = await _processor.ProcessAsync([firstUri, secondUri], CancellationToken.None);
+        var pages = await _processor.ProcessBatch([firstUri, secondUri], CancellationToken.None);
 
         pages.Should().HaveCount(2);
         pages.Should().Contain(page => ReferenceEquals(page, firstPage));

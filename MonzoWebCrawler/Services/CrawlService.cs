@@ -36,7 +36,7 @@ public class CrawlService(
                     batchOfUris.Add(state.Pending.Dequeue());
                 }
 
-                var pages = await batchProcessor.ProcessAsync(batchOfUris, cancellationToken);
+                var pages = await batchProcessor.ProcessBatch(batchOfUris, cancellationToken);
                 pageProcessor.ProcessPages(pages);
             }
 

@@ -6,7 +6,7 @@ namespace MonzoWebCrawler.Services;
 
 public interface IBatchProcessorService
 {
-    Task<PageResult[]> ProcessAsync(
+    Task<PageResult[]> ProcessBatch(
         HashSet<Uri> urls, CancellationToken cancellationToken);
 }
 
@@ -14,7 +14,7 @@ public class BatchProcessorService(
     IPageClient crawlClient,
     IPageResultMapper pageMapper) : IBatchProcessorService
 {
-    public async Task<PageResult[]> ProcessAsync(
+    public async Task<PageResult[]> ProcessBatch(
         HashSet<Uri> urisToCrawl,
         CancellationToken cancellationToken)
     {

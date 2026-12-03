@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MonzoWebCrawler.Config;
@@ -15,6 +14,8 @@ public class CrawlServiceTests : IDisposable
     private readonly TextWriter _originalOutput;
     private readonly IBatchProcessorService _processor;
     private readonly CrawlService _crawler;
+    private readonly IPageProcessorService _pageProcessor;
+    private readonly CrawlState _state = new();
     private readonly Uri _startingUri;
     private readonly IOptions<CrawlerOptions> _crawlerOptions;
     private readonly IOptions<UriValidatorOptions> _validatorOptions;
@@ -26,61 +27,14 @@ public class CrawlServiceTests : IDisposable
         Console.SetOut(_output);
         _startingUri = new Uri("https://crawlme.monzo.com/");
         _processor = Substitute.For<IBatchProcessorService>();
+        _pageProcessor = Substitute.For<IPageProcessorService>();
         _crawlerOptions = Substitute.For<IOptions<CrawlerOptions>>();
         _crawlerOptions.Value.Returns(new CrawlerOptions { StartingUrl = _startingUri.ToString() });
         _validatorOptions = Substitute.For<IOptions<UriValidatorOptions>>();
         _validatorOptions.Value.Returns(new UriValidatorOptions());
         _crawler = new CrawlService(
             NullLogger<CrawlService>.Instance, _processor, _crawlerOptions,
-            new UriValidator(NullLogger<UriValidator>.Instance, _validatorOptions));
-    }
-
-    [Fact]
-    public async Task Crawl_VisitsNewInternalUrlsOnceAndSkipsExternalUrls()
-    {
-        var contactUri = new Uri("https://crawlme.monzo.com/contact.html");
-        using var cancellation = new CancellationTokenSource();
-        var startingPage = CreatePage(_startingUri,
-            _startingUri, contactUri, contactUri, new Uri("https://example.com/"));
-        var contactPage = CreatePage(contactUri, _startingUri, contactUri);
-        var batches = new List<Uri[]>();
-        _processor.ProcessAsync(
-                Arg.Do<HashSet<Uri>>(urls => batches.Add([.. urls])), cancellation.Token)
-            .Returns(Task.FromResult<PageResult[]>([startingPage]),
-                Task.FromResult<PageResult[]>([contactPage]));
-
-        await _crawler.Crawl(cancellation.Token);
-
-        batches.Should().HaveCount(2);
-        await _processor.ReceivedWithAnyArgs(2).ProcessAsync(default!, default);
-        batches[0].Should().ContainSingle().Which.Should().Be(_startingUri);
-        batches[1].Should().ContainSingle().Which.Should().Be(contactUri);
-    }
-
-    [Fact]
-    public async Task Crawl_DiscoversLinksFromEveryPageInABatch()
-    {
-        var firstUri = new Uri("https://crawlme.monzo.com/first.html");
-        var secondUri = new Uri("https://crawlme.monzo.com/second.html");
-        var thirdUri = new Uri("https://crawlme.monzo.com/third.html");
-        var fourthUri = new Uri("https://crawlme.monzo.com/fourth.html");
-        var startingPage = CreatePage(_startingUri, firstUri, secondUri);
-        var firstPage = CreatePage(firstUri, thirdUri);
-        var secondPage = CreatePage(secondUri, thirdUri, fourthUri);
-        var batches = new List<Uri[]>();
-        _processor.ProcessAsync(
-                Arg.Do<HashSet<Uri>>(urls => batches.Add([.. urls])), CancellationToken.None)
-            .Returns(Task.FromResult<PageResult[]>([startingPage]),
-                Task.FromResult<PageResult[]>([firstPage, secondPage]),
-                Task.FromResult(Array.Empty<PageResult>()));
-
-        await _crawler.Crawl(CancellationToken.None);
-
-        batches.Should().HaveCount(3);
-        batches[0].Should().Equal(_startingUri);
-        batches[1].Should().BeEquivalentTo(new[] { firstUri, secondUri });
-        batches[2].Should().BeEquivalentTo(new[] { thirdUri, fourthUri });
-        await _processor.ReceivedWithAnyArgs(3).ProcessAsync(default!, default);
+            new UriValidator(NullLogger<UriValidator>.Instance, _validatorOptions), _state, _pageProcessor);
     }
 
     [Fact]
@@ -114,6 +68,11 @@ public class CrawlServiceTests : IDisposable
         await act.Should().ThrowAsync<Exception>()
             .WithMessage($"Starting Uri is not valid {url}");
         await _processor.DidNotReceiveWithAnyArgs().ProcessAsync(default!, default);
+        _pageProcessor.DidNotReceiveWithAnyArgs().ProcessPages(default!);
+        _state.Pending.Should().BeEmpty();
+        _state.Discovered.Should().BeEmpty();
+        _state.Succeeded.Should().BeEmpty();
+        _state.Failed.Should().BeEmpty();
     }
 
     [Fact]
@@ -132,38 +91,68 @@ public class CrawlServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Crawl_ReportsFailedPagesAndContinuesWithoutFollowingTheirLinks()
+    public async Task Crawl_ProcessesEachBatchAndContinuesWithNewlyQueuedUris()
     {
-        var failedUri = new Uri("https://crawlme.monzo.com/private.html");
-        var successfulUri = new Uri("https://crawlme.monzo.com/contact.html");
-        var nextUri = new Uri("https://crawlme.monzo.com/about.html");
-        var ignoredUri = new Uri("https://crawlme.monzo.com/ignored.html");
-        var startingPage = CreatePage(_startingUri, failedUri, successfulUri);
-        var failedPage = new PageResult
-        {
-            RequestedUri = failedUri, IsSuccess = false,
-            Error = Errors.NonSuccessCodeReceivedFromClient,
-            Links = [ignoredUri.ToString()]
-        };
-        var successfulPage = CreatePage(successfulUri, failedUri, nextUri);
+        var firstUri = new Uri("https://crawlme.monzo.com/first.html");
+        var secondUri = new Uri("https://crawlme.monzo.com/second.html");
+        var thirdUri = new Uri("https://crawlme.monzo.com/third.html");
+        _crawlerOptions.Value.Returns(_crawlerOptions.Value with { BatchSize = 2 });
+        using var cancellation = new CancellationTokenSource();
+        PageResult[] startingPages = [new() { RequestedUri = _startingUri, IsSuccess = true }];
+        PageResult[] childPages = [new() { RequestedUri = firstUri, IsSuccess = true }];
+        PageResult[] remainingPages = [new() { RequestedUri = thirdUri, IsSuccess = true }];
         var batches = new List<Uri[]>();
-        _processor.ProcessAsync(
-                Arg.Do<HashSet<Uri>>(urls => batches.Add([.. urls])), CancellationToken.None)
-            .Returns(Task.FromResult<PageResult[]>([startingPage]),
-                Task.FromResult<PageResult[]>([failedPage, successfulPage]),
-                Task.FromResult(Array.Empty<PageResult>()));
+        _processor.ProcessAsync(Arg.Do<HashSet<Uri>>(uris => batches.Add([.. uris])), cancellation.Token)
+            .Returns(Task.FromResult(startingPages), Task.FromResult(childPages), Task.FromResult(remainingPages));
+        _pageProcessor.When(processor => processor.ProcessPages(startingPages)).Do(_ =>
+        {
+            _state.Pending.Enqueue(firstUri);
+            _state.Pending.Enqueue(secondUri);
+            _state.Pending.Enqueue(thirdUri);
+        });
 
-        await _crawler.Crawl(CancellationToken.None);
+        await _crawler.Crawl(cancellation.Token);
 
         batches.Should().HaveCount(3);
         batches[0].Should().Equal(_startingUri);
-        batches[1].Should().BeEquivalentTo(new[] { failedUri, successfulUri });
-        batches[2].Should().Equal(nextUri);
-        _output.ToString().Should().Contain("Found 4 distinct pages overall.")
-            .And.Contain("Sucessfully retrieve html from 2 of thse pages.")
-            .And.Contain("Failed to retrieve html from 1 of thse pages.");
-        _output.ToString().Split(Environment.NewLine).Should().Contain(line =>
-            line.Contains(failedUri.ToString()) && line.Contains(Errors.NonSuccessCodeReceivedFromClient.Detail));
+        batches[1].Should().Equal(firstUri, secondUri);
+        batches[2].Should().Equal(thirdUri);
+        _state.Pending.Should().BeEmpty();
+        Received.InOrder(() =>
+        {
+            _pageProcessor.ProcessPages(startingPages);
+            _pageProcessor.ProcessPages(childPages);
+            _pageProcessor.ProcessPages(remainingPages);
+        });
+        _pageProcessor.ReceivedWithAnyArgs(3).ProcessPages(default!);
+    }
+
+    [Fact]
+    public async Task Crawl_PropagatesPageProcessingFailures()
+    {
+        var failure = new InvalidOperationException("Processing failed");
+        PageResult[] pages = [new() { RequestedUri = _startingUri, IsSuccess = true }];
+        _processor.ProcessAsync(Arg.Any<HashSet<Uri>>(), CancellationToken.None)
+            .Returns(Task.FromResult(pages));
+        _pageProcessor.When(processor => processor.ProcessPages(pages)).Do(_ => throw failure);
+
+        Func<Task> act = () => _crawler.Crawl(CancellationToken.None);
+
+        var assertion = await act.Should().ThrowExactlyAsync<InvalidOperationException>();
+        assertion.Which.Should().BeSameAs(failure);
+    }
+
+    [Fact]
+    public async Task Crawl_DoesNotProcessBatchesWhenCancellationIsRequested()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        Func<Task> act = () => _crawler.Crawl(cancellation.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        await _processor.DidNotReceiveWithAnyArgs().ProcessAsync(default!, default);
+        _pageProcessor.DidNotReceiveWithAnyArgs().ProcessPages(default!);
     }
 
     public void Dispose()
@@ -171,8 +160,7 @@ public class CrawlServiceTests : IDisposable
         Console.SetOut(_originalOutput);
         _output.Dispose();
     }
-    private static PageResult CreatePage(Uri uri, params Uri[] linkedUris)
-        => new() { RequestedUri = uri, IsSuccess = true, Links = linkedUris.Select(link => link.ToString()).ToHashSet() };
+
 }
 
 [CollectionDefinition("Console output", DisableParallelization = true)]

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MonzoWebCrawler.Clients;
 using MonzoWebCrawler.Config;
+using MonzoWebCrawler.Contracts;
 using MonzoWebCrawler.Logging;
 using MonzoWebCrawler.Mappers;
 using MonzoWebCrawler.Services;
@@ -21,8 +22,10 @@ builder.Services.AddCrawlerOptions(builder.Configuration);
 builder.Services.AddUriValidatorOptions(builder.Configuration);
 
 builder.Services.AddTransient<IUriValidator, UriValidator>();
+builder.Services.AddSingleton<CrawlState>();
 builder.Services.AddTransient<CrawlService>();
 builder.Services.AddTransient<IBatchProcessorService, BatchProcessorService>();
+builder.Services.AddTransient<IPageProcessorService, PageProcessorService>();
 builder.Services.AddTransient<IPageResultMapper, PageResultMapper>();
 builder.Services.AddTransient<IHtmlDocumentParser, HtmlDocumentParser>();
 

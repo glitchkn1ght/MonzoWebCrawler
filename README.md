@@ -2,8 +2,7 @@
 
 ## Design Choices
 
-- As i have not built anything similar i went with Anglesharp for html parsing as it's the most recommended library in .NET and i only needed
-quite basic functionality from it. 
+- As i have not built anything similar i went with Anglesharp for html parsing as it's the most recommended library in .NET and i only needed quite basic functionality from it. 
 - I'm using microsofts recommend approach for high performance [logging](https://learn.microsoft.com/en-us/dotnet/core/extensions/logging/high-performance-logging) as it's best practice. However i know concurrency and Http requests are likely to be the actual bottlenecks here.
 - In the case of receiving a redirect i am just returning the status code and not automatically following it. This at least prevents redirects 
 out of the allowed subdomain which would skip the validation check. It is not ideal behaviour but a compromise given the limited time of the exercise.
@@ -19,7 +18,25 @@ out of the allowed subdomain which would skip the validation check. It is not id
 ## Brain dump of considerations
 
 - check accessability modifiers
-- add functional tests
 - check logs levels
 - nullability warnings
 - benchmarking
+## Tests
+
+Run all unit and functional tests from the repository root:
+
+```shell
+dotnet test MonzoWebCrawler.slnx
+```
+
+Run only the functional tests:
+
+```shell
+dotnet test MonzoWebCrawler.FunctionalTests/MonzoWebCrawler.FunctionalTests.csproj
+```
+
+The functional tests launch the production console application with a local WireMock server
+on a dynamically assigned port. They exercise startup, HTTP requests, HTML parsing, link
+validation, batching, deduplication, unusable responses, redirects, and the final summary.
+All HTTP destinations in the test pages are local; no public websites are required.
+The child process has a 30-second timeout and is terminated if it does not finish.

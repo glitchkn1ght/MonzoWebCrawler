@@ -35,7 +35,7 @@ public class PageClientTests : IDisposable
 
         result.RequestedUri.Should().Be(_pageUrl);
         result.StatusCode.Should().Be(HttpStatusCode.OK);
-        result.PageHtml.Should().Be("page HTML");
+        result.PageHtml.Should().Be("some random HTML");
     }
 
     [Theory]

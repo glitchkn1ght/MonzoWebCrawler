@@ -105,8 +105,10 @@ public class BatchProcessorServiceTests
             RequestedUri = secondUri, IsSuccess = true,
             Links = ["https://crawlme.monzo.com/second-child.html"]
         };
+        
         _client.RetrieveWebPage(firstUri, CancellationToken.None).Returns(Task.FromResult(firstResult));
         _client.RetrieveWebPage(secondUri, CancellationToken.None).Returns(Task.FromResult(secondResult));
+        
         _mapper.MapPage(firstResult, CancellationToken.None).Returns(Task.FromResult(firstPage));
         _mapper.MapPage(secondResult, CancellationToken.None).Returns(Task.FromResult(secondPage));
 

@@ -4,7 +4,6 @@ using MonzoWebCrawler.Config;
 using MonzoWebCrawler.Contracts;
 using MonzoWebCrawler.Output;
 using MonzoWebCrawler.Services;
-using MonzoWebCrawler.Validation;
 
 namespace MonzoWebCrawler.UnitTests.Services;
 
@@ -17,7 +16,6 @@ public class CrawlServiceTests
     private readonly CrawlState _state = new();
     private readonly Uri _startingUri;
     private readonly IOptions<CrawlerOptions> _crawlerOptions;
-    private readonly IOptions<UriValidatorOptions> _validatorOptions;
 
     public CrawlServiceTests()
     {
@@ -26,11 +24,9 @@ public class CrawlServiceTests
         _pageProcessor = Substitute.For<IPageProcessorService>();
         _crawlerOptions = Substitute.For<IOptions<CrawlerOptions>>();
         _crawlerOptions.Value.Returns(new CrawlerOptions { StartingUrl = _startingUri.ToString() });
-        _validatorOptions = Substitute.For<IOptions<UriValidatorOptions>>();
-        _validatorOptions.Value.Returns(new UriValidatorOptions());
         _crawler = new CrawlService(
             NullLogger<CrawlService>.Instance, _processor, _crawlerOptions,
-            new UriValidator(NullLogger<UriValidator>.Instance, _validatorOptions), _state, _pageProcessor, _output);
+            _state, _pageProcessor, _output);
     }
 
     [Fact]
@@ -49,35 +45,12 @@ public class CrawlServiceTests
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("not a URL")]
-    [InlineData("/relative/path")]
-    [InlineData("ftp://crawlme.monzo.com/file")]
+    [InlineData("https://docs.example.com/guides/")]
     [InlineData("https://monzo.com/")]
     [InlineData("https://community.monzo.com/")]
-    [InlineData("https://example.com/")]
-    public async Task Crawl_ThrowsWithoutProcessingWhenConfiguredStartingUrlIsInvalid(string url)
+    public async Task Crawl_AcceptsStartingUrlWithoutSeparateHostConfiguration(string startingUrl)
     {
-        _crawlerOptions.Value.Returns(_crawlerOptions.Value with { StartingUrl = url });
-
-        Func<Task> act = () => _crawler.Crawl(CancellationToken.None);
-
-        await act.Should().ThrowAsync<Exception>()
-            .WithMessage($"Starting Uri is not valid {url}");
-        await _processor.DidNotReceiveWithAnyArgs().ProcessAsync(default!, default);
-        _pageProcessor.DidNotReceiveWithAnyArgs().ProcessPages(default!);
-        _output.DidNotReceiveWithAnyArgs().CrawlCompleted(default, default, default);
-        _state.Pending.Should().BeEmpty();
-        _state.Discovered.Should().BeEmpty();
-        _state.Succeeded.Should().BeEmpty();
-        _state.Failed.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Crawl_AcceptsStartingUrlMatchingCustomConfiguredHost()
-    {
-        _validatorOptions.Value.Returns(_validatorOptions.Value with { AllowedHost = "docs.example.com" });
-        _crawlerOptions.Value.Returns(_crawlerOptions.Value with { StartingUrl = "https://docs.example.com/guides/" });
+        _crawlerOptions.Value.Returns(_crawlerOptions.Value with { StartingUrl = startingUrl });
         var startingUri = new Uri(_crawlerOptions.Value.StartingUrl);
         _processor.ProcessAsync(Arg.Any<HashSet<Uri>>(), CancellationToken.None)
             .Returns(Task.FromResult(Array.Empty<PageResult>()));

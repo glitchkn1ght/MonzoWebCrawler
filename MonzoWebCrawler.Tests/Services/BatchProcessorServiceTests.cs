@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.Extensions.Logging.Abstractions;
 using MonzoWebCrawler.Clients;
 using MonzoWebCrawler.Contracts;
 using MonzoWebCrawler.Mappers;
@@ -18,7 +17,7 @@ public class BatchProcessorServiceTests
         _client = Substitute.For<IPageClient>();
         _mapper = Substitute.For<IPageResultMapper>();
         _processor = new BatchProcessorService(
-            _client, _mapper, NullLogger<BatchProcessorService>.Instance);
+            _client, _mapper);
     }
 
     [Fact]

@@ -16,3 +16,17 @@ rather than UI so i thought it might be unneccessary.
 - Given the spec is quite brief I have made a few assumptions about intended behaviour, however if this was a regular piece of work i would see clarification from product/other developers as appropriate.
 - I thought we wouldn't want duplicate links displayed per page as i couldn't see any value in doing so. E.g. if '/about' appears in a pages links twice i only display it once. 
 - I did check crawlme.monzo.com for a robots.txt but I think it doesn't have one. I assume this indicates respecting robots.txt is out of scope for this exercise but is a definite requirement for web crawlers in general.
+## Crawl boundary
+
+The starting URL is validated when the application host starts: it must be absolute,
+have a host, and use a scheme permitted by `UriValidation:AllowedSchemes`.
+The crawler derives its permitted host from `Crawler:StartingUrl`. Links on that exact
+host are eligible across all paths; parent domains, sibling subdomains, child subdomains,
+and unrelated hosts are excluded. `UriValidation:AllowedSchemes` still controls permitted
+schemes (HTTP and HTTPS by default). There is no separate allowed-host setting.
+
+For example, to crawl another host:
+
+```shell
+dotnet run --project MonzoWebCrawler -- --Crawler:StartingUrl=https://docs.example.com/guides/
+```

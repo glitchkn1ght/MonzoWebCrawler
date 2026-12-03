@@ -61,7 +61,7 @@ public class ConsoleCrawlOutputTests
             .Should().Equal(
                 "Results complete",
                 "Found 5 distinct pages overall.",
-                "Sucessfully retrieve html from 3 of thse pages.",
-                "Failed to retrieve html from 2 of thse pages.");
+                "Successfully retrieve html from 3 of these pages.",
+                "Failed to retrieve html from 2 of these pages.");
     }
 }

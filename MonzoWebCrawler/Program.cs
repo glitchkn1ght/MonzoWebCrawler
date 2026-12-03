@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using MonzoWebCrawler.Clients;
 using MonzoWebCrawler.Config;
 using MonzoWebCrawler.Contracts;
@@ -35,10 +34,14 @@ builder.Services.AddPageClient();
 
 using var host = builder.Build();
 
-var crawler = host.Services.GetRequiredService<CrawlService>();
-
-var crawlerOptions = host.Services.GetRequiredService<IOptions<CrawlerOptions>>().Value;
-
-using CancellationTokenSource cts = new();
-
-await crawler.Crawl(cts.Token);
+await host.StartAsync();
+try
+{
+    var crawler = host.Services.GetRequiredService<CrawlService>();
+    using CancellationTokenSource cts = new();
+    await crawler.Crawl(cts.Token);
+}
+finally
+{
+    await host.StopAsync();
+}

@@ -17,7 +17,8 @@ public class PageProcessorServiceTests
     public PageProcessorServiceTests()
     {
         var validator = new UriValidator(NullLogger<UriValidator>.Instance,
-            Options.Create(new UriValidatorOptions()));
+            Options.Create(new UriValidatorOptions()),
+            Options.Create(new CrawlerOptions { StartingUrl = "https://crawlme.monzo.com/" }));
         _processor = new PageProcessorService(validator, _state, _output);
     }
 

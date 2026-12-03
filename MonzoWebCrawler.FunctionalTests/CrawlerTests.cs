@@ -41,6 +41,12 @@ public class CrawlerTests : IDisposable
         var output = await RunCrawler(batchSize);
 
         AssertSummary(output, discovered: 4, succeeded: 4, failed: 0);
+        foreach (var path in new[] { "/", "/guides/index.html", "/about", "/guides/getting-started.html" })
+        {
+            _server.FindLogEntries(Request.Create().WithPath(path).UsingGet()).Should().ContainSingle();
+        }
+        _server.FindLogEntries(Request.Create().WithPath("/external").UsingGet()).Should().BeEmpty();
+        _server.LogEntries.Should().HaveCount(4);
         var startingUri = new Uri($"{_server.Urls[0]}/");
         var guidesUri = new Uri(startingUri, "guides/index.html");
         var aboutUri = new Uri(startingUri, "about");
@@ -75,7 +81,7 @@ public class CrawlerTests : IDisposable
         var output = await RunCrawler();
 
         AssertSummary(output, discovered: 4, succeeded: 3, failed: 1);
-        output.Should().Contain($"RequestedUri visted {_server.Urls[0]}/unavailable resulted in an Error:");
+        output.Should().Contain($"RequestedUri visited {_server.Urls[0]}/unavailable resulted in an Error:");
     }
 
     [Theory]
@@ -107,8 +113,8 @@ public class CrawlerTests : IDisposable
     {
         output.Should().Contain("Results complete")
             .And.Contain($"Found {discovered} distinct pages overall.")
-            .And.Contain($"Sucessfully retrieve html from {succeeded} of thse pages.")
-            .And.Contain($"Failed to retrieve html from {failed} of thse pages.");
+            .And.Contain($"Successfully retrieve html from {succeeded} of these pages.")
+            .And.Contain($"Failed to retrieve html from {failed} of these pages.");
     }
 
     private async Task<string> RunCrawler(int batchSize = 2)
@@ -160,7 +166,6 @@ public class CrawlerTests : IDisposable
         startInfo.ArgumentList.Add(typeof(CrawlService).Assembly.Location);
         startInfo.ArgumentList.Add($"--Crawler:StartingUrl={_server.Urls[0]}/");
         startInfo.ArgumentList.Add($"--Crawler:BatchSize={batchSize}");
-        startInfo.ArgumentList.Add($"--UriValidation:AllowedHost={new Uri(_server.Urls[0]).Host}");
         startInfo.ArgumentList.Add("--Serilog:MinimumLevel:Default=Fatal");
 
         startInfo.Environment["DOTNET_ENVIRONMENT"] = "Production";

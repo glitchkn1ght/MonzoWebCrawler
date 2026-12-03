@@ -12,8 +12,11 @@ public interface IUriValidator
 
 public class UriValidator(
     ILogger<UriValidator> logger,
-    IOptions<UriValidatorOptions> options) : IUriValidator
+    IOptions<UriValidatorOptions> options,
+    IOptions<CrawlerOptions> crawlerOptions) : IUriValidator
 {
+    private readonly string _allowedHost = new Uri(crawlerOptions.Value.StartingUrl, UriKind.Absolute).Host;
+
     public Uri? ValidateUri(string input)
     {
         if (!Uri.TryCreate(input, UriKind.Absolute, out var uri))
@@ -22,9 +25,9 @@ public class UriValidator(
             return null;
         }
 
-        if (!string.Equals(uri.Host, options.Value.AllowedHost, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(uri.Host, _allowedHost, StringComparison.OrdinalIgnoreCase))
         {
-            logger.InvalidSubdomain(uri.Host, options.Value.AllowedHost);
+            logger.InvalidSubdomain(uri.Host, _allowedHost);
             return null;
         }
 

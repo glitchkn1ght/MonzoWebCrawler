@@ -4,7 +4,6 @@ using MonzoWebCrawler.Config;
 using MonzoWebCrawler.Contracts;
 using MonzoWebCrawler.Logging;
 using MonzoWebCrawler.Output;
-using MonzoWebCrawler.Validation;
 
 namespace MonzoWebCrawler.Services;
 
@@ -13,14 +12,13 @@ public class CrawlService(
     ILogger<CrawlService> logger,
     IBatchProcessorService batchProcessor,
     IOptions<CrawlerOptions> options,
-    IUriValidator uriValidator,
     CrawlState state,
     IPageProcessorService pageProcessor,
     ICrawlOutput output)
 {
     public async Task Crawl(CancellationToken cancellationToken)
     {
-        var startingUri = uriValidator.ValidateUri(options.Value.StartingUrl) ?? throw new Exception($"Starting Uri is not valid {options.Value.StartingUrl}");
+        var startingUri = new Uri(options.Value.StartingUrl, UriKind.Absolute);
         try
         {
             state.Pending.Enqueue(startingUri);

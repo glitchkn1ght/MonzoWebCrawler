@@ -19,6 +19,17 @@ public class PageResultMapper(ILogger<PageResultMapper> logger, IHtmlDocumentPar
     {
         if (string.IsNullOrWhiteSpace(htmlResult.PageHtml))
         {
+            if(htmlResult.StatusCode == System.Net.HttpStatusCode.OK ||
+               htmlResult.StatusCode == System.Net.HttpStatusCode.NoContent)
+            {
+                return new PageResult
+                {
+                    RequestedUri = htmlResult.RequestedUri,
+                    IsSuccess = true,
+                    Links = []
+                };
+            }
+
             return new PageResult
             {
                 RequestedUri = htmlResult.RequestedUri,

@@ -14,29 +14,9 @@ out of the allowed subdomain which would skip the validation check. It is not id
 - I thought we wouldn't want duplicate links displayed per page as i couldn't see any value in doing so. E.g. if '/about' appears in a pages links twice i only display it once. 
 - I did check crawlme.monzo.com for a robots.txt but I think it doesn't have one. I assume this indicates respecting robots.txt is out of scope for this exercise but is a definite requirement for web crawlers in general.
 
-
 ## Brain dump of considerations
 
 - check accessability modifiers
 - check logs levels
 - nullability warnings
 - benchmarking
-## Tests
-
-Run all unit and functional tests from the repository root:
-
-```shell
-dotnet test MonzoWebCrawler.slnx
-```
-
-Run only the functional tests:
-
-```shell
-dotnet test MonzoWebCrawler.FunctionalTests/MonzoWebCrawler.FunctionalTests.csproj
-```
-
-The functional tests launch the production console application with a local WireMock server
-on a dynamically assigned port. They exercise startup, HTTP requests, HTML parsing, link
-validation, batching, deduplication, unusable responses, redirects, and the final summary.
-All HTTP destinations in the test pages are local; no public websites are required.
-The child process has a 30-second timeout and is terminated if it does not finish.

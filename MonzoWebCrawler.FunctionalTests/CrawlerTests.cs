@@ -46,14 +46,13 @@ public class CrawlerTests : IDisposable
     [Theory]
     [InlineData(HttpStatusCode.Forbidden)]
     [InlineData(HttpStatusCode.NotFound)]
-    [InlineData(HttpStatusCode.NoContent)]
     public async Task Crawl_ContinuesAfterUnusableResponseWithoutFollowingItsLinks(HttpStatusCode status)
     {
         GivenHtml("/", "<a href='/unavailable'>Unavailable</a><a href='/healthy'>Healthy</a>");
         _server.Given(Request.Create().WithPath("/unavailable").UsingGet())
             .RespondWith(Response.Create().WithStatusCode(status)
                 .WithHeader("Content-Type", "text/html")
-                .WithBody(status == HttpStatusCode.NoContent ? "" : "<a href='/ignored'>Ignore</a>"));
+                .WithBody("<a href='/ignored'>Ignore</a>"));
         
         GivenHtml("/healthy", "<a href='/leaf'>Leaf</a><a href='/unavailable'>Unavailable</a>");
         GivenHtml("/leaf", "<html><body>Leaf</body></html>");
@@ -62,6 +61,30 @@ public class CrawlerTests : IDisposable
         var output = await RunCrawler();
 
         AssertSummary(output, discovered: 4, succeeded: 3, failed: 1);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, "")]
+    [InlineData(HttpStatusCode.OK, " \r\n\t")]
+    [InlineData(HttpStatusCode.NoContent, "")]
+    public async Task Crawl_CountsEmptySuccessfulResponsesAsSuccessAndContinuesDiscoveringLinks(
+        HttpStatusCode status, string body)
+    {
+        GivenHtml("/", "<a href='/empty'>Empty</a><a href='/healthy'>Healthy</a>");
+        _server.Given(Request.Create().WithPath("/empty").UsingGet())
+            .RespondWith(Response.Create().WithStatusCode(status)
+                .WithHeader("Content-Type", "text/html").WithBody(body));
+        GivenHtml("/healthy", "<a href='/leaf'>Leaf</a><a href='/empty'>Empty again</a>");
+        GivenHtml("/leaf", "<html><body>Leaf</body></html>");
+
+        var output = await RunCrawler();
+
+        AssertSummary(output, discovered: 4, succeeded: 4, failed: 0);
+        foreach (var path in new[] { "/", "/empty", "/healthy", "/leaf" })
+        {
+            _server.FindLogEntries(Request.Create().WithPath(path).UsingGet()).Should().ContainSingle();
+        }
+        _server.LogEntries.Should().HaveCount(4);
     }
 
     private void GivenHtml(string path, string html) =>

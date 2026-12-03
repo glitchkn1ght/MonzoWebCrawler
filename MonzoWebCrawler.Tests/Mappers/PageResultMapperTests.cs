@@ -103,23 +103,25 @@ public class PageResultMapperTests
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData("\r\n\t")]
-    public async Task MapPage_ReturnsClientErrorForEmptyOrWhitespaceHtml(string html)
+    [InlineData(HttpStatusCode.OK, "")]
+    [InlineData(HttpStatusCode.OK, " ")]
+    [InlineData(HttpStatusCode.OK, "\r\n\t")]
+    [InlineData(HttpStatusCode.NoContent, "")]
+    public async Task MapPage_ReturnsSuccessWithoutParsingWhenSuccessfulResponseHasNoHtml(
+        HttpStatusCode statusCode, string html)
     {
         var result = new HtmlRequestResult
         {
             RequestedUri = new Uri("https://crawlme.monzo.com/"),
-            StatusCode = HttpStatusCode.OK,
+            StatusCode = statusCode,
             PageHtml = html
         };
 
         var page = await _mapper.MapPage(result, CancellationToken.None);
 
         page.RequestedUri.Should().Be(result.RequestedUri);
-        page.IsSuccess.Should().BeFalse();
-        page.Error.Should().Be(Errors.NonSuccessCodeReceivedFromClient);
+        page.IsSuccess.Should().BeTrue();
+        page.Error.Should().BeNull();
         page.Links.Should().BeEmpty();
         await _parser.DidNotReceiveWithAnyArgs().Parse(default!, default);
     }

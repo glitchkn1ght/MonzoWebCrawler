@@ -26,7 +26,6 @@ public class PageClient(ILogger<PageClient> logger, HttpClient client) : IPageCl
             
             if (!response.IsSuccessStatusCode)
             {
-                //add more error detail
                 logger.HtmlUnavailable(uri);
                 result.PageHtml = string.Empty;
             }

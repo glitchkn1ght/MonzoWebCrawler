@@ -39,8 +39,8 @@ await host.StartAsync();
 try
 {
     var crawler = host.Services.GetRequiredService<CrawlService>();
-    using CancellationTokenSource cts = new();
-    await crawler.Crawl(cts.Token);
+    var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
+    await crawler.Crawl(lifetime.ApplicationStopping);
 }
 finally
 {

@@ -16,3 +16,5 @@ rather than UI so i thought it might be unneccessary.
 - Given the spec is quite brief I have made a few assumptions about intended behaviour, however if this was a regular piece of work i would see clarification from product/other developers as appropriate.
 - I thought we wouldn't want duplicate links displayed per page as i couldn't see any value in doing so. E.g. if '/about' appears in a pages links twice i only display it once. 
 - I did check crawlme.monzo.com for a robots.txt but I think it doesn't have one. I assume this indicates respecting robots.txt is out of scope for this exercise but is a definite requirement for web crawlers in general.
+- From what i've researched I assume that 200 and 204 are the only valid success codes we can get that could have no HTML associated with them in this context. This may be incorrect but i don't have much knowledge of this domain.
+

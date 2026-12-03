@@ -13,6 +13,7 @@ using MonzoWebCrawler.Validation;
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 {
     Args = args,
+    EnvironmentName = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? Environments.Development,
     ContentRootPath = AppContext.BaseDirectory
 });
 

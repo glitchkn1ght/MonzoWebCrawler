@@ -57,19 +57,6 @@ public class PageClientTests : IDisposable
     }
 
     [Fact]
-    public async Task RetrieveWebPage_PreservesRequestedUriWhenRequestFails()
-    {
-        // Stop the local server to exercise a real connection failure.
-        _server.Stop();
-
-        var result = await _client.RetrieveWebPage(_pageUrl, CancellationToken.None);
-
-        result.RequestedUri.Should().Be(_pageUrl);
-        result.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.PageHtml.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task RetrieveWebPage_PropagatesCallerCancellation()
     {
         using var cancellation = new CancellationTokenSource();

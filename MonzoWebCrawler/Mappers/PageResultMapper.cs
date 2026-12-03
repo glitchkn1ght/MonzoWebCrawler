@@ -43,7 +43,7 @@ public class PageResultMapper(ILogger<PageResultMapper> logger, IHtmlDocumentPar
 
         if (document == null)
         {
-            //log could not parse page.
+            logger.HtmlParsingFailed(htmlResult.RequestedUri);
             return new PageResult
             {
                 RequestedUri = htmlResult.RequestedUri, 

@@ -52,11 +52,12 @@ public class CrawlerTests : IDisposable
         var aboutUri = new Uri(startingUri, "about");
         var childUri = new Uri(startingUri, "guides/getting-started.html");
         
-        // Check complete page blocks so links are associated with the page that found them.
-        output.Should().Contain(
-            $"RequestedUri visited: {guidesUri} has 2 distinct links:{Environment.NewLine}" +
-            $"\t {aboutUri}{Environment.NewLine}" +
-            $"\t {childUri}{Environment.NewLine}");
+        // Check links within the page block without depending on HashSet enumeration order.
+        var guidesLinks = output.Split(Environment.NewLine)
+            .SkipWhile(line => line != $"RequestedUri visited: {guidesUri} has 2 distinct links:")
+            .Skip(1)
+            .TakeWhile(line => line.StartsWith("\t "));
+        guidesLinks.Should().BeEquivalentTo(new[] { $"\t {aboutUri}", $"\t {childUri}" });
         output.Should().Contain(
             $"RequestedUri visited: {childUri} has 1 distinct links:{Environment.NewLine}" +
             $"\t {startingUri}{Environment.NewLine}");

@@ -39,7 +39,7 @@ public class BatchProcessorServiceTests
             RequestedUri = successfulUri, IsSuccess = true,
             Links = ["https://crawlme.monzo.com/contact.html"]
         };
-        var failedPage = new PageResult { RequestedUri = failedUri, Error = Errors.NonSuccessCodeReceivedFromClient };
+        var failedPage = new PageResult { RequestedUri = failedUri, IsSuccess = false, Error = Errors.NonSuccessCodeReceivedFromClient, Links = [] };
         _client.RetrieveWebPage(successfulUri, cancellation.Token).Returns(Task.FromResult(successfulResult));
         _client.RetrieveWebPage(failedUri, cancellation.Token).Returns(Task.FromResult(failedResult));
         _mapper.MapPage(successfulResult, cancellation.Token).Returns(Task.FromResult(successfulPage));

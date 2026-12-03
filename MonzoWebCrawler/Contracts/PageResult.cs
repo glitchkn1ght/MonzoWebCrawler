@@ -1,13 +1,13 @@
 ﻿using System.Net;
 namespace MonzoWebCrawler.Contracts;
 
-public class PageResult
+public record PageResult
 {
-    public required Uri RequestedUri { get; set; }
+    public required Uri RequestedUri { get; init; }
 
-    public bool IsSuccess { get; set; }
+    public bool IsSuccess { get; init; }
 
-    public Error? Error { get; set; } = null;
+    public Error? Error { get; init; } = null;
 
-    public HashSet<string> Links { get; set; } = new HashSet<string>();
+    public required HashSet<string> Links { get; init; }
 }

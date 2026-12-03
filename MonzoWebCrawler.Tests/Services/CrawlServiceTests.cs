@@ -69,10 +69,13 @@ public class CrawlServiceTests
         var thirdUri = new Uri("https://crawlme.monzo.com/third.html");
         _crawlerOptions.Value.Returns(_crawlerOptions.Value with { BatchSize = 2 });
         using var cancellation = new CancellationTokenSource();
-        PageResult[] startingPages = [new() { RequestedUri = _startingUri, IsSuccess = true }];
-        PageResult[] childPages = [new() { RequestedUri = firstUri, IsSuccess = true }];
-        PageResult[] remainingPages = [new() { RequestedUri = thirdUri, IsSuccess = true }];
+
+        PageResult[] startingPages = [new() { RequestedUri = _startingUri, IsSuccess = true, Links = [] }];
+        PageResult[] childPages = [new() { RequestedUri = firstUri, IsSuccess = true, Links = [] }];
+        PageResult[] remainingPages = [new() { RequestedUri = thirdUri, IsSuccess = true, Links = [] }];
+
         var batches = new List<Uri[]>();
+
         _processor.ProcessBatch(Arg.Do<HashSet<Uri>>(uris => batches.Add([.. uris])), cancellation.Token)
             .Returns(Task.FromResult(startingPages), Task.FromResult(childPages), Task.FromResult(remainingPages));
         _pageProcessor.When(processor => processor.ProcessPages(startingPages)).Do(_ =>
@@ -102,7 +105,7 @@ public class CrawlServiceTests
     public async Task Crawl_PropagatesPageProcessingFailures()
     {
         var failure = new InvalidOperationException("Processing failed");
-        PageResult[] pages = [new() { RequestedUri = _startingUri, IsSuccess = true }];
+        PageResult[] pages = [new() { RequestedUri = _startingUri, IsSuccess = true, Links = [] }];
         _processor.ProcessBatch(Arg.Any<HashSet<Uri>>(), CancellationToken.None)
             .Returns(Task.FromResult(pages));
         _pageProcessor.When(processor => processor.ProcessPages(pages)).Do(_ => throw failure);
@@ -133,7 +136,7 @@ public class CrawlServiceTests
     {
         var successfulUri = new Uri("https://crawlme.monzo.com/success");
         var failedUri = new Uri("https://crawlme.monzo.com/failure");
-        PageResult[] pages = [new() { RequestedUri = _startingUri, IsSuccess = true }];
+        PageResult[] pages = [new() { RequestedUri = _startingUri, IsSuccess = true, Links = [] }];
         _processor.ProcessBatch(Arg.Any<HashSet<Uri>>(), CancellationToken.None)
             .Returns(Task.FromResult(pages));
         _pageProcessor.When(processor => processor.ProcessPages(pages)).Do(_ =>

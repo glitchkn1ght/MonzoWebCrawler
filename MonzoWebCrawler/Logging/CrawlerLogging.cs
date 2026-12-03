@@ -24,6 +24,10 @@ internal static partial class CrawlerLogging
         Message = "Could not retrieve HTML from {RequestedUri}")]
     public static partial void HtmlUnavailable(this ILogger logger, Uri requestedUri);
 
+    [LoggerMessage(EventId = 4001, Level = LogLevel.Error,
+        Message = "Could not parse HTML from {RequestedUri}")]
+    public static partial void HtmlParsingFailed(this ILogger logger, Uri requestedUri);
+
     [LoggerMessage(EventId = 4002, Level = LogLevel.Information,
         Message = "Found {Count} unique links on page {RequestedUri}")]
     public static partial void LinksFound(this ILogger logger, int count, Uri requestedUri);

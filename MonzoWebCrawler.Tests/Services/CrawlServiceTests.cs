@@ -46,8 +46,8 @@ public class CrawlServiceTests : IDisposable
         var batches = new List<Uri[]>();
         _processor.ProcessAsync(
                 Arg.Do<HashSet<Uri>>(urls => batches.Add([.. urls])), cancellation.Token)
-            .Returns(Task.FromResult<HashSet<Page>>([startingPage]),
-                Task.FromResult<HashSet<Page>>([contactPage]));
+            .Returns(Task.FromResult<PageResult[]>([startingPage]),
+                Task.FromResult<PageResult[]>([contactPage]));
 
         await _crawler.Crawl(cancellation.Token);
 
@@ -70,9 +70,9 @@ public class CrawlServiceTests : IDisposable
         var batches = new List<Uri[]>();
         _processor.ProcessAsync(
                 Arg.Do<HashSet<Uri>>(urls => batches.Add([.. urls])), CancellationToken.None)
-            .Returns(Task.FromResult<HashSet<Page>>([startingPage]),
-                Task.FromResult<HashSet<Page>>([firstPage, secondPage]),
-                Task.FromResult(new HashSet<Page>()));
+            .Returns(Task.FromResult<PageResult[]>([startingPage]),
+                Task.FromResult<PageResult[]>([firstPage, secondPage]),
+                Task.FromResult(Array.Empty<PageResult>()));
 
         await _crawler.Crawl(CancellationToken.None);
 
@@ -88,7 +88,7 @@ public class CrawlServiceTests : IDisposable
     {
         var failure = new HttpRequestException("Request failed");
         _processor.ProcessAsync(Arg.Any<HashSet<Uri>>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<HashSet<Page>>(failure));
+            .Returns(Task.FromException<PageResult[]>(failure));
 
         Func<Task> act = () => _crawler.Crawl(CancellationToken.None);
 
@@ -123,7 +123,7 @@ public class CrawlServiceTests : IDisposable
         _crawlerOptions.Value.Returns(_crawlerOptions.Value with { StartingUrl = "https://docs.example.com/guides/" });
         var startingUri = new Uri(_crawlerOptions.Value.StartingUrl);
         _processor.ProcessAsync(Arg.Any<HashSet<Uri>>(), CancellationToken.None)
-            .Returns(Task.FromResult(new HashSet<Page>()));
+            .Returns(Task.FromResult(Array.Empty<PageResult>()));
 
         await _crawler.Crawl(CancellationToken.None);
 
@@ -139,18 +139,19 @@ public class CrawlServiceTests : IDisposable
         var nextUri = new Uri("https://crawlme.monzo.com/about.html");
         var ignoredUri = new Uri("https://crawlme.monzo.com/ignored.html");
         var startingPage = CreatePage(_startingUri, failedUri, successfulUri);
-        var failedPage = new Page
+        var failedPage = new PageResult
         {
-            RequestedUri = failedUri, StatusCode = HttpStatusCode.Forbidden,
+            RequestedUri = failedUri, IsSuccess = false,
+            Error = Errors.NonSuccessCodeReceivedFromClient,
             Links = [ignoredUri.ToString()]
         };
         var successfulPage = CreatePage(successfulUri, failedUri, nextUri);
         var batches = new List<Uri[]>();
         _processor.ProcessAsync(
                 Arg.Do<HashSet<Uri>>(urls => batches.Add([.. urls])), CancellationToken.None)
-            .Returns(Task.FromResult<HashSet<Page>>([startingPage]),
-                Task.FromResult<HashSet<Page>>([failedPage, successfulPage]),
-                Task.FromResult(new HashSet<Page>()));
+            .Returns(Task.FromResult<PageResult[]>([startingPage]),
+                Task.FromResult<PageResult[]>([failedPage, successfulPage]),
+                Task.FromResult(Array.Empty<PageResult>()));
 
         await _crawler.Crawl(CancellationToken.None);
 
@@ -158,8 +159,11 @@ public class CrawlServiceTests : IDisposable
         batches[0].Should().Equal(_startingUri);
         batches[1].Should().BeEquivalentTo(new[] { failedUri, successfulUri });
         batches[2].Should().Equal(nextUri);
+        _output.ToString().Should().Contain("Found 4 distinct pages overall.")
+            .And.Contain("Sucessfully retrieve html from 2 of thse pages.")
+            .And.Contain("Failed to retrieve html from 1 of thse pages.");
         _output.ToString().Split(Environment.NewLine).Should().Contain(line =>
-            line.Contains(failedUri.ToString()) && line.Contains(nameof(HttpStatusCode.Forbidden)));
+            line.Contains(failedUri.ToString()) && line.Contains(Errors.NonSuccessCodeReceivedFromClient.Detail));
     }
 
     public void Dispose()
@@ -167,8 +171,8 @@ public class CrawlServiceTests : IDisposable
         Console.SetOut(_originalOutput);
         _output.Dispose();
     }
-    private static Page CreatePage(Uri uri, params Uri[] linkedUris)
-        => new() { RequestedUri = uri, StatusCode = HttpStatusCode.OK, Links = linkedUris.Select(link => link.ToString()).ToHashSet() };
+    private static PageResult CreatePage(Uri uri, params Uri[] linkedUris)
+        => new() { RequestedUri = uri, IsSuccess = true, Links = linkedUris.Select(link => link.ToString()).ToHashSet() };
 }
 
 [CollectionDefinition("Console output", DisableParallelization = true)]

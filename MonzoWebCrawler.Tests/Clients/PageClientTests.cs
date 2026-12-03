@@ -49,7 +49,7 @@ public class PageClientTests : IDisposable
         _server.Given(Request.Create().WithPath("/page").UsingGet())
             .RespondWith(Response.Create()
                 .WithStatusCode(statusCode)
-                .WithBody("Page not found"));
+                .WithBody("PageResult not found"));
 
         var result = await _client.RetrieveWebPage(_pageUrl, CancellationToken.None);
 
@@ -67,6 +67,7 @@ public class PageClientTests : IDisposable
         var result = await _client.RetrieveWebPage(_pageUrl, CancellationToken.None);
 
         result.RequestedUri.Should().Be(_pageUrl);
+        result.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
         result.PageHtml.Should().BeEmpty();
     }
 

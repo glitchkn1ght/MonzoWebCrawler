@@ -32,4 +32,7 @@ internal static partial class CrawlerLogging
         Message = "Crawl starting at {StartingUri} failed")]
     public static partial void CrawlFailed(this ILogger logger, Exception exception, Uri startingUri);
 
+    [LoggerMessage(EventId = 5004, Level = LogLevel.Warning,
+    Message = "Cancellation has been requested")]
+    public static partial void CancellationHasBeenRequested(this ILogger logger);
 }

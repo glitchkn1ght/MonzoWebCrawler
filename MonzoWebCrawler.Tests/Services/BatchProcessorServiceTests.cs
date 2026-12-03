@@ -2,21 +2,21 @@ using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using MonzoWebCrawler.Clients;
 using MonzoWebCrawler.Contracts;
+using MonzoWebCrawler.Mappers;
 using MonzoWebCrawler.Services;
-using MonzoWebCrawler.Utility;
 
 namespace MonzoWebCrawler.UnitTests.Services;
 
 public class BatchProcessorServiceTests
 {
     private readonly IPageClient _client;
-    private readonly IPageMapper _mapper;
+    private readonly IPageResultMapper _mapper;
     private readonly BatchProcessorService _processor;
 
     public BatchProcessorServiceTests()
     {
         _client = Substitute.For<IPageClient>();
-        _mapper = Substitute.For<IPageMapper>();
+        _mapper = Substitute.For<IPageResultMapper>();
         _processor = new BatchProcessorService(
             _client, _mapper, NullLogger<BatchProcessorService>.Instance);
     }
@@ -27,20 +27,20 @@ public class BatchProcessorServiceTests
         var successfulUri = new Uri("https://crawlme.monzo.com/guides/index.html");
         var failedUri = new Uri("https://crawlme.monzo.com/missing.html");
         using var cancellation = new CancellationTokenSource();
-        var successfulResult = new PageRequestResult
+        var successfulResult = new HtmlRequestResult
         {
             RequestedUri = successfulUri, StatusCode = HttpStatusCode.OK, PageHtml = "page HTML"
         };
-        var failedResult = new PageRequestResult
+        var failedResult = new HtmlRequestResult
         {
             RequestedUri = failedUri, StatusCode = HttpStatusCode.NotFound
         };
-        var successfulPage = new Page
+        var successfulPage = new PageResult
         {
-            RequestedUri = successfulUri, StatusCode = HttpStatusCode.OK,
+            RequestedUri = successfulUri, IsSuccess = true,
             Links = ["https://crawlme.monzo.com/contact.html"]
         };
-        var failedPage = new Page { RequestedUri = failedUri, StatusCode = HttpStatusCode.NotFound };
+        var failedPage = new PageResult { RequestedUri = failedUri, Error = Errors.NonSuccessCodeReceivedFromClient };
         _client.RetrieveWebPage(successfulUri, cancellation.Token).Returns(Task.FromResult(successfulResult));
         _client.RetrieveWebPage(failedUri, cancellation.Token).Returns(Task.FromResult(failedResult));
         _mapper.MapPage(successfulResult, cancellation.Token).Returns(Task.FromResult(successfulPage));
@@ -58,26 +58,43 @@ public class BatchProcessorServiceTests
     }
 
     [Fact]
+    public async Task ProcessAsync_DoesNotMapResponsesAfterCancellation()
+    {
+        var uri = new Uri("https://crawlme.monzo.com/");
+        using var cancellation = new CancellationTokenSource();
+        _client.RetrieveWebPage(uri, cancellation.Token).Returns(_ =>
+        {
+            cancellation.Cancel();
+            return Task.FromResult(new HtmlRequestResult { RequestedUri = uri });
+        });
+
+        Func<Task> act = () => _processor.ProcessAsync([uri], cancellation.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        await _mapper.DidNotReceiveWithAnyArgs().MapPage(default!, default);
+    }
+
+    [Fact]
     public async Task ProcessAsync_ReturnsEachMappedPageWithItsOwnLinks()
     {
         var firstUri = new Uri("https://crawlme.monzo.com/first.html");
         var secondUri = new Uri("https://crawlme.monzo.com/second.html");
-        var firstResult = new PageRequestResult
+        var firstResult = new HtmlRequestResult
         {
             RequestedUri = firstUri, StatusCode = HttpStatusCode.OK, PageHtml = "first HTML"
         };
-        var secondResult = new PageRequestResult
+        var secondResult = new HtmlRequestResult
         {
             RequestedUri = secondUri, StatusCode = HttpStatusCode.OK, PageHtml = "second HTML"
         };
-        var firstPage = new Page
+        var firstPage = new PageResult
         {
-            RequestedUri = firstUri, StatusCode = HttpStatusCode.OK,
+            RequestedUri = firstUri, IsSuccess = true,
             Links = ["https://crawlme.monzo.com/first-child.html"]
         };
-        var secondPage = new Page
+        var secondPage = new PageResult
         {
-            RequestedUri = secondUri, StatusCode = HttpStatusCode.OK,
+            RequestedUri = secondUri, IsSuccess = true,
             Links = ["https://crawlme.monzo.com/second-child.html"]
         };
         _client.RetrieveWebPage(firstUri, CancellationToken.None).Returns(Task.FromResult(firstResult));

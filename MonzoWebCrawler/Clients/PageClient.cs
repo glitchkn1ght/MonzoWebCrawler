@@ -7,18 +7,18 @@ namespace MonzoWebCrawler.Clients;
 
 public interface IPageClient
 {
-    Task<PageRequestResult> RetrieveWebPage(Uri uri, CancellationToken cancellationToken);
+    Task<HtmlRequestResult> RetrieveWebPage(Uri uri, CancellationToken cancellationToken);
 }
 
 public class PageClient(ILogger<PageClient> logger, HttpClient client) : IPageClient
 {
-    public async Task<PageRequestResult> RetrieveWebPage(Uri uri, CancellationToken cancellationToken)
+    public async Task<HtmlRequestResult> RetrieveWebPage(Uri uri, CancellationToken cancellationToken)
     {
         try
         {
             using var response = await client.GetAsync(uri, cancellationToken);
 
-            var result = new PageRequestResult
+            var result = new HtmlRequestResult
             {
                 RequestedUri = uri,
                 StatusCode = response.StatusCode,
@@ -45,7 +45,7 @@ public class PageClient(ILogger<PageClient> logger, HttpClient client) : IPageCl
         catch (Exception ex) 
         {
             logger.PageRequestFailed(ex, uri);
-            return new PageRequestResult { RequestedUri = uri, StatusCode = HttpStatusCode.InternalServerError, PageHtml = string.Empty } ;
+            return new HtmlRequestResult { RequestedUri = uri, StatusCode = HttpStatusCode.InternalServerError, PageHtml = string.Empty } ;
         }
     }
 }

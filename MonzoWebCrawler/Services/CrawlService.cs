@@ -57,6 +57,7 @@ public class CrawlService(
 
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            logger.CancellationHasBeenRequested();
             throw;
         }
         catch (Exception ex)
@@ -66,11 +67,11 @@ public class CrawlService(
         }
     }
 
-    private void ProcessPages(HashSet<Page> pages)
+    private void ProcessPages(PageResult[] pages)
     {
         foreach (var page in pages) 
         {
-            if(page.StatusCode == HttpStatusCode.OK || page.StatusCode == HttpStatusCode.NoContent) 
+            if(page.IsSuccess) 
             {
                 Console.WriteLine($"RequestedUri visited: {page.RequestedUri} has {page.Links.Count} distinct links:");
                 Discovered.Add(page.RequestedUri);
@@ -80,7 +81,7 @@ public class CrawlService(
 
             else
             {
-                Console.WriteLine($"RequestedUri visted {page.RequestedUri} returned non success code {page.StatusCode} when visited");
+                Console.WriteLine($"RequestedUri visted {page.RequestedUri} resulted in an Error: code {page.Error!.Code}, detail {page.Error.Detail} ");
                 Discovered.Add(page.RequestedUri);
                 Failed.Add(page.RequestedUri);
             }

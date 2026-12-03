@@ -58,6 +58,7 @@ public class CrawlerTests : IDisposable
             .Skip(1)
             .TakeWhile(line => line.StartsWith("\t "));
         guidesLinks.Should().BeEquivalentTo(new[] { $"\t {aboutUri}", $"\t {childUri}" });
+        
         output.Should().Contain(
             $"RequestedUri visited: {childUri} has 1 distinct links:{Environment.NewLine}" +
             $"\t {startingUri}{Environment.NewLine}");

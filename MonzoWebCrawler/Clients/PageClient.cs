@@ -18,23 +18,23 @@ public class PageClient(ILogger<PageClient> logger, HttpClient client) : IPageCl
         {
             using var response = await client.GetAsync(uri, cancellationToken);
 
-            var result = new HtmlRequestResult
-            {
-                RequestedUri = uri,
-                StatusCode = response.StatusCode,
-            };
-            
             if (!response.IsSuccessStatusCode)
             {
                 logger.HtmlUnavailable(uri);
-                result.PageHtml = string.Empty;
-            }
-            else
-            {
-                result.PageHtml = await response.Content.ReadAsStringAsync(cancellationToken);
+                return new HtmlRequestResult
+                {
+                    RequestedUri = uri,
+                    StatusCode = response.StatusCode,
+                    PageHtml = string.Empty
+                };
             }
 
-            return result;
+            return new HtmlRequestResult
+            {
+                RequestedUri = uri,
+                StatusCode = response.StatusCode,
+                PageHtml = await response.Content.ReadAsStringAsync(cancellationToken)
+            };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

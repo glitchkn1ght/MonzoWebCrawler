@@ -90,7 +90,9 @@ public class PageResultMapperTests
     {
         var result = new HtmlRequestResult
         {
-            RequestedUri = new Uri("https://crawlme.monzo.com/private.html"), StatusCode = statusCode
+            RequestedUri = new Uri("https://crawlme.monzo.com/private.html"), 
+            StatusCode = statusCode,
+            PageHtml = string.Empty
         };
 
         var page = await _mapper.MapPage(result, CancellationToken.None);
@@ -153,6 +155,7 @@ public class PageResultMapperTests
         var result = new HtmlRequestResult
         {
             RequestedUri = new Uri("https://crawlme.monzo.com/"),
+            StatusCode = HttpStatusCode.OK,
             PageHtml = "<html></html>"
         };
         using var cancellation = new CancellationTokenSource();

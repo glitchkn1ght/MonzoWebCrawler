@@ -28,20 +28,28 @@ public class BatchProcessorServiceTests
         using var cancellation = new CancellationTokenSource();
         var successfulResult = new HtmlRequestResult
         {
-            RequestedUri = successfulUri, StatusCode = HttpStatusCode.OK, PageHtml = "page HTML"
+            RequestedUri = successfulUri, 
+            StatusCode = HttpStatusCode.OK, 
+            PageHtml = "page HTML"
         };
+        
         var failedResult = new HtmlRequestResult
         {
-            RequestedUri = failedUri, StatusCode = HttpStatusCode.NotFound
+            RequestedUri = failedUri, 
+            StatusCode = HttpStatusCode.NotFound,
+            PageHtml = string.Empty
         };
+        
         var successfulPage = new PageResult
         {
             RequestedUri = successfulUri, IsSuccess = true,
             Links = ["https://crawlme.monzo.com/contact.html"]
         };
         var failedPage = new PageResult { RequestedUri = failedUri, IsSuccess = false, Error = Errors.NonSuccessCodeReceivedFromClient, Links = [] };
+        
         _client.RetrieveWebPage(successfulUri, cancellation.Token).Returns(Task.FromResult(successfulResult));
         _client.RetrieveWebPage(failedUri, cancellation.Token).Returns(Task.FromResult(failedResult));
+        
         _mapper.MapPage(successfulResult, cancellation.Token).Returns(Task.FromResult(successfulPage));
         _mapper.MapPage(failedResult, cancellation.Token).Returns(Task.FromResult(failedPage));
 
@@ -50,6 +58,7 @@ public class BatchProcessorServiceTests
         pages.Should().HaveCount(2);
         pages.Should().Contain(page => ReferenceEquals(page, successfulPage));
         pages.Should().Contain(page => ReferenceEquals(page, failedPage));
+        
         await _client.Received(1).RetrieveWebPage(successfulUri, cancellation.Token);
         await _client.Received(1).RetrieveWebPage(failedUri, cancellation.Token);
         await _mapper.Received(1).MapPage(successfulResult, cancellation.Token);
@@ -64,7 +73,7 @@ public class BatchProcessorServiceTests
         _client.RetrieveWebPage(uri, cancellation.Token).Returns(_ =>
         {
             cancellation.Cancel();
-            return Task.FromResult(new HtmlRequestResult { RequestedUri = uri });
+            return Task.FromResult(new HtmlRequestResult { RequestedUri = uri, StatusCode = HttpStatusCode.InternalServerError, PageHtml = string.Empty });
         });
 
         Func<Task> act = () => _processor.ProcessBatch([uri], cancellation.Token);

@@ -67,6 +67,7 @@ public class CrawlServiceTests
         var firstUri = new Uri("https://crawlme.monzo.com/first.html");
         var secondUri = new Uri("https://crawlme.monzo.com/second.html");
         var thirdUri = new Uri("https://crawlme.monzo.com/third.html");
+        
         _crawlerOptions.Value.Returns(_crawlerOptions.Value with { BatchSize = 2 });
         using var cancellation = new CancellationTokenSource();
 
@@ -92,6 +93,7 @@ public class CrawlServiceTests
         batches[1].Should().Equal(firstUri, secondUri);
         batches[2].Should().Equal(thirdUri);
         _state.Pending.Should().BeEmpty();
+        
         Received.InOrder(() =>
         {
             _pageProcessor.ProcessPages(startingPages);
@@ -136,9 +138,11 @@ public class CrawlServiceTests
     {
         var successfulUri = new Uri("https://crawlme.monzo.com/success");
         var failedUri = new Uri("https://crawlme.monzo.com/failure");
+        
         PageResult[] pages = [new() { RequestedUri = _startingUri, IsSuccess = true, Links = [] }];
         _processor.ProcessBatch(Arg.Any<HashSet<Uri>>(), CancellationToken.None)
             .Returns(Task.FromResult(pages));
+        
         _pageProcessor.When(processor => processor.ProcessPages(pages)).Do(_ =>
         {
             _state.Discovered.UnionWith([successfulUri, failedUri]);

@@ -1,11 +1,11 @@
 ﻿using System.Net;
 namespace MonzoWebCrawler.Contracts;
 
-public class HtmlRequestResult
+public record HtmlRequestResult
 {
-    public required Uri RequestedUri { get; set; }
+    public required Uri RequestedUri { get; init; }
 
-    public HttpStatusCode StatusCode { get; set; }
+    public required HttpStatusCode StatusCode { get; init; }
 
-    public string PageHtml {  get; set; } = string.Empty;
+    public required string PageHtml {  get; init; }
 }

@@ -7,6 +7,9 @@
 - In the case of receiving a redirect i am just returning the status code and not automatically following it. This at least prevents redirects 
 out of the allowed subdomain which would skip the validation check. It is not ideal behaviour but a compromise given the limited time of the exercise.
  There is a lot more that could be done with concurrency in order increase performance. I did experiment with using .NET [Channels](https://learn.microsoft.com/en-us/dotnet/core/extensions/channels) to achieve this but decided to abandon that approach for reasons of time and having limited experience with them.
+- I did consider adding a front end to make the output a bit easier to read but decided against it for two reasons. First my front end knowledge is not extensive
+and quite out of date, meaning i would lean entirely on AI in order to create it, which goes against the spirit of the exercise. Also the spec emphasizes structure
+rather than UI so i thought it might be unneccessary. 
 
 ## Assumptions
 

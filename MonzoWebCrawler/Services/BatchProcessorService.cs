@@ -1,6 +1,3 @@
-using AngleSharp.Html.Dom;
-using Microsoft.Extensions.Logging;
-using MonzoWebCrawler.Logging;
 using MonzoWebCrawler.Clients;
 using MonzoWebCrawler.Contracts;
 using MonzoWebCrawler.Mappers;
@@ -15,8 +12,7 @@ public interface IBatchProcessorService
 
 public class BatchProcessorService(
     IPageClient crawlClient,
-    IPageResultMapper pageMapper,
-    ILogger<BatchProcessorService> logger) : IBatchProcessorService
+    IPageResultMapper pageMapper) : IBatchProcessorService
 {
     public async Task<PageResult[]> ProcessAsync(
         HashSet<Uri> urisToCrawl,
@@ -29,7 +25,7 @@ public class BatchProcessorService(
         }).ToArray();
 
         var responses = await Task.WhenAll(tasks);
-        List<PageResult> pages = new List<PageResult>();
+        List<PageResult> pages = [];
 
         foreach (var response in responses)
         {
@@ -40,6 +36,6 @@ public class BatchProcessorService(
             pages.Add(page);
         }
 
-        return pages.ToArray();
+        return [.. pages];
     }
 }

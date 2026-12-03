@@ -24,14 +24,14 @@ public class ConsoleCrawlOutput(TextWriter writer) : ICrawlOutput
 
     public void PageFailed(Uri uri, Error error)
     {
-        writer.WriteLine($"RequestedUri visted {uri} resulted in an Error: code {error.Code}, detail {error.Detail} ");
+        writer.WriteLine($"RequestedUri visited {uri} resulted in an Error: code {error.Code}, detail {error.Detail} ");
     }
 
     public void CrawlCompleted(int discovered, int succeeded, int failed)
     {
         writer.WriteLine("Results complete");
         writer.WriteLine($"Found {discovered} distinct pages overall.");
-        writer.WriteLine($"Sucessfully retrieve html from {succeeded} of thse pages.");
-        writer.WriteLine($"Failed to retrieve html from {failed} of thse pages.");
+        writer.WriteLine($"Successfully retrieve html from {succeeded} of these pages.");
+        writer.WriteLine($"Failed to retrieve html from {failed} of these pages.");
     }
 }

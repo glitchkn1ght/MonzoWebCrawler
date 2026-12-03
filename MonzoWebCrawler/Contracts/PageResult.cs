@@ -3,7 +3,7 @@ namespace MonzoWebCrawler.Contracts;
 
 public class PageResult
 {
-    public Uri RequestedUri { get; set; }
+    public required Uri RequestedUri { get; set; }
 
     public bool IsSuccess { get; set; }
 

@@ -20,12 +20,7 @@ public class CrawlService(
 {
     public async Task Crawl(CancellationToken cancellationToken)
     {
-        var startingUri = uriValidator.ValidateUri(options.Value.StartingUrl);
-
-        if (startingUri == null)
-        {
-            throw new Exception($"Starting Uri is not valid {options.Value.StartingUrl}");
-        }
+        var startingUri = uriValidator.ValidateUri(options.Value.StartingUrl) ?? throw new Exception($"Starting Uri is not valid {options.Value.StartingUrl}");
         try
         {
             state.Pending.Enqueue(startingUri);

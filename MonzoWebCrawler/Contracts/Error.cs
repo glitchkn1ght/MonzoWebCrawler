@@ -1,14 +1,10 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace MonzoWebCrawler.Contracts;
+﻿namespace MonzoWebCrawler.Contracts;
 
 public record Error
 {
     public int Code { get; init; }
 
-    public string Detail { get; init; }
+    public string Detail { get; init; } = string.Empty;
 }
 
 public static class Errors

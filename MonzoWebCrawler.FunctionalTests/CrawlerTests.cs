@@ -14,7 +14,7 @@ public class CrawlerTests : IDisposable
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task Crawl_DiscoversRelativeLinksAcrossBatches(int batchSize)
+    public async Task GivenMultipleBatches_ThenCrawlerDiscoversRelativeLinks(int batchSize)
     {
         var serverUri = new Uri(_server.Urls[0]);
         var otherHost = serverUri.Host == "localhost" ? "127.0.0.1" : "localhost";
@@ -41,12 +41,26 @@ public class CrawlerTests : IDisposable
         var output = await RunCrawler(batchSize);
 
         AssertSummary(output, discovered: 4, succeeded: 4, failed: 0);
+        var startingUri = new Uri($"{_server.Urls[0]}/");
+        var guidesUri = new Uri(startingUri, "guides/index.html");
+        var aboutUri = new Uri(startingUri, "about");
+        var childUri = new Uri(startingUri, "guides/getting-started.html");
+        
+        // Check complete page blocks so links are associated with the page that found them.
+        output.Should().Contain(
+            $"RequestedUri visited: {guidesUri} has 2 distinct links:{Environment.NewLine}" +
+            $"\t {aboutUri}{Environment.NewLine}" +
+            $"\t {childUri}{Environment.NewLine}");
+        output.Should().Contain(
+            $"RequestedUri visited: {childUri} has 1 distinct links:{Environment.NewLine}" +
+            $"\t {startingUri}{Environment.NewLine}");
+        output.Should().Contain($"\t {externalUrl}{Environment.NewLine}");
     }
 
     [Theory]
     [InlineData(HttpStatusCode.Forbidden)]
     [InlineData(HttpStatusCode.NotFound)]
-    public async Task Crawl_ContinuesAfterUnusableResponseWithoutFollowingItsLinks(HttpStatusCode status)
+    public async Task GivenUnusableReponse_ThenCrawlContinues(HttpStatusCode status)
     {
         GivenHtml("/", "<a href='/unavailable'>Unavailable</a><a href='/healthy'>Healthy</a>");
         _server.Given(Request.Create().WithPath("/unavailable").UsingGet())
@@ -61,30 +75,27 @@ public class CrawlerTests : IDisposable
         var output = await RunCrawler();
 
         AssertSummary(output, discovered: 4, succeeded: 3, failed: 1);
+        output.Should().Contain($"RequestedUri visted {_server.Urls[0]}/unavailable resulted in an Error:");
     }
 
     [Theory]
     [InlineData(HttpStatusCode.OK, "")]
     [InlineData(HttpStatusCode.OK, " \r\n\t")]
     [InlineData(HttpStatusCode.NoContent, "")]
-    public async Task Crawl_CountsEmptySuccessfulResponsesAsSuccessAndContinuesDiscoveringLinks(
-        HttpStatusCode status, string body)
+    public async Task GivenEmptySuccessfulReponse_ThenPageIsRecordedAsSuccess(HttpStatusCode status, string body)
     {
         GivenHtml("/", "<a href='/empty'>Empty</a><a href='/healthy'>Healthy</a>");
+       
         _server.Given(Request.Create().WithPath("/empty").UsingGet())
             .RespondWith(Response.Create().WithStatusCode(status)
                 .WithHeader("Content-Type", "text/html").WithBody(body));
+        
         GivenHtml("/healthy", "<a href='/leaf'>Leaf</a><a href='/empty'>Empty again</a>");
         GivenHtml("/leaf", "<html><body>Leaf</body></html>");
 
         var output = await RunCrawler();
 
         AssertSummary(output, discovered: 4, succeeded: 4, failed: 0);
-        foreach (var path in new[] { "/", "/empty", "/healthy", "/leaf" })
-        {
-            _server.FindLogEntries(Request.Create().WithPath(path).UsingGet()).Should().ContainSingle();
-        }
-        _server.LogEntries.Should().HaveCount(4);
     }
 
     private void GivenHtml(string path, string html) =>

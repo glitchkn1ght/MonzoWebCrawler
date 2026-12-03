@@ -2,16 +2,15 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MonzoWebCrawler.Config;
 using MonzoWebCrawler.Contracts;
+using MonzoWebCrawler.Output;
 using MonzoWebCrawler.Services;
 using MonzoWebCrawler.Validation;
 
 namespace MonzoWebCrawler.UnitTests.Services;
 
-[Collection("Console output")]
-public class CrawlServiceTests : IDisposable
+public class CrawlServiceTests
 {
-    private readonly StringWriter _output;
-    private readonly TextWriter _originalOutput;
+    private readonly ICrawlOutput _output = Substitute.For<ICrawlOutput>();
     private readonly IBatchProcessorService _processor;
     private readonly CrawlService _crawler;
     private readonly IPageProcessorService _pageProcessor;
@@ -22,9 +21,6 @@ public class CrawlServiceTests : IDisposable
 
     public CrawlServiceTests()
     {
-        _output = new StringWriter();
-        _originalOutput = Console.Out;
-        Console.SetOut(_output);
         _startingUri = new Uri("https://crawlme.monzo.com/");
         _processor = Substitute.For<IBatchProcessorService>();
         _pageProcessor = Substitute.For<IPageProcessorService>();
@@ -34,7 +30,7 @@ public class CrawlServiceTests : IDisposable
         _validatorOptions.Value.Returns(new UriValidatorOptions());
         _crawler = new CrawlService(
             NullLogger<CrawlService>.Instance, _processor, _crawlerOptions,
-            new UriValidator(NullLogger<UriValidator>.Instance, _validatorOptions), _state, _pageProcessor);
+            new UriValidator(NullLogger<UriValidator>.Instance, _validatorOptions), _state, _pageProcessor, _output);
     }
 
     [Fact]
@@ -49,6 +45,7 @@ public class CrawlServiceTests : IDisposable
         var assertion = await act.Should().ThrowExactlyAsync<HttpRequestException>();
 
         assertion.Which.Should().BeSameAs(failure);
+        _output.DidNotReceiveWithAnyArgs().CrawlCompleted(default, default, default);
     }
 
     [Theory]
@@ -69,6 +66,7 @@ public class CrawlServiceTests : IDisposable
             .WithMessage($"Starting Uri is not valid {url}");
         await _processor.DidNotReceiveWithAnyArgs().ProcessAsync(default!, default);
         _pageProcessor.DidNotReceiveWithAnyArgs().ProcessPages(default!);
+        _output.DidNotReceiveWithAnyArgs().CrawlCompleted(default, default, default);
         _state.Pending.Should().BeEmpty();
         _state.Discovered.Should().BeEmpty();
         _state.Succeeded.Should().BeEmpty();
@@ -140,6 +138,7 @@ public class CrawlServiceTests : IDisposable
 
         var assertion = await act.Should().ThrowExactlyAsync<InvalidOperationException>();
         assertion.Which.Should().BeSameAs(failure);
+        _output.DidNotReceiveWithAnyArgs().CrawlCompleted(default, default, default);
     }
 
     [Fact]
@@ -153,17 +152,27 @@ public class CrawlServiceTests : IDisposable
         await act.Should().ThrowAsync<OperationCanceledException>();
         await _processor.DidNotReceiveWithAnyArgs().ProcessAsync(default!, default);
         _pageProcessor.DidNotReceiveWithAnyArgs().ProcessPages(default!);
+        _output.DidNotReceiveWithAnyArgs().CrawlCompleted(default, default, default);
     }
 
-    public void Dispose()
+    [Fact]
+    public async Task Crawl_ReportsFinalCountsFromSharedState()
     {
-        Console.SetOut(_originalOutput);
-        _output.Dispose();
+        var successfulUri = new Uri("https://crawlme.monzo.com/success");
+        var failedUri = new Uri("https://crawlme.monzo.com/failure");
+        PageResult[] pages = [new() { RequestedUri = _startingUri, IsSuccess = true }];
+        _processor.ProcessAsync(Arg.Any<HashSet<Uri>>(), CancellationToken.None)
+            .Returns(Task.FromResult(pages));
+        _pageProcessor.When(processor => processor.ProcessPages(pages)).Do(_ =>
+        {
+            _state.Discovered.UnionWith([successfulUri, failedUri]);
+            _state.Succeeded.UnionWith([_startingUri, successfulUri]);
+            _state.Failed.Add(failedUri);
+        });
+
+        await _crawler.Crawl(CancellationToken.None);
+
+        _output.Received(1).CrawlCompleted(3, 2, 1);
     }
 
-}
-
-[CollectionDefinition("Console output", DisableParallelization = true)]
-public sealed class ConsoleOutputCollection
-{
 }

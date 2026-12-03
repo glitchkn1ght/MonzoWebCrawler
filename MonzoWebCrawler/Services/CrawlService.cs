@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using MonzoWebCrawler.Config;
 using MonzoWebCrawler.Contracts;
 using MonzoWebCrawler.Logging;
+using MonzoWebCrawler.Output;
 using MonzoWebCrawler.Validation;
 
 namespace MonzoWebCrawler.Services;
@@ -14,7 +15,8 @@ public class CrawlService(
     IOptions<CrawlerOptions> options,
     IUriValidator uriValidator,
     CrawlState state,
-    IPageProcessorService pageProcessor)
+    IPageProcessorService pageProcessor,
+    ICrawlOutput output)
 {
     public async Task Crawl(CancellationToken cancellationToken)
     {
@@ -45,10 +47,7 @@ public class CrawlService(
                 pageProcessor.ProcessPages(pages);
             }
 
-            Console.WriteLine("Results complete");
-            Console.WriteLine($"Found {state.Discovered.Count} distinct pages overall.");
-            Console.WriteLine($"Sucessfully retrieve html from {state.Succeeded.Count} of thse pages.");
-            Console.WriteLine($"Failed to retrieve html from {state.Failed.Count} of thse pages.");
+            output.CrawlCompleted(state.Discovered.Count, state.Succeeded.Count, state.Failed.Count);
         }
 
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

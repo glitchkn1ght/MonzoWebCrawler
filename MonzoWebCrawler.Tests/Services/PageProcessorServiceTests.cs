@@ -2,22 +2,23 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MonzoWebCrawler.Config;
 using MonzoWebCrawler.Contracts;
+using MonzoWebCrawler.Output;
 using MonzoWebCrawler.Services;
 using MonzoWebCrawler.Validation;
 
 namespace MonzoWebCrawler.UnitTests.Services;
 
-[Collection("Console output")]
 public class PageProcessorServiceTests
 {
     private readonly CrawlState _state = new();
+    private readonly ICrawlOutput _output = Substitute.For<ICrawlOutput>();
     private readonly PageProcessorService _processor;
 
     public PageProcessorServiceTests()
     {
         var validator = new UriValidator(NullLogger<UriValidator>.Instance,
             Options.Create(new UriValidatorOptions()));
-        _processor = new PageProcessorService(validator, _state);
+        _processor = new PageProcessorService(validator, _state, _output);
     }
 
     [Fact]
@@ -45,6 +46,8 @@ public class PageProcessorServiceTests
         _state.Succeeded.Should().ContainSingle().Which.Should().Be(pageUri);
         _state.Failed.Should().BeEmpty();
         _state.Pending.Should().BeEquivalentTo(new[] { contactUri, aboutUri });
+        _output.Received(1).PageVisited(pageUri, pages[0].Links);
+        _output.DidNotReceiveWithAnyArgs().PageFailed(default!, default!);
     }
 
     [Fact]
@@ -69,6 +72,8 @@ public class PageProcessorServiceTests
         _state.Succeeded.Should().BeEquivalentTo(new[] { firstUri, secondUri });
         _state.Failed.Should().BeEmpty();
         _state.Pending.Should().BeEquivalentTo(new[] { sharedUri, otherUri });
+        _output.Received(1).PageVisited(firstUri, pages[0].Links);
+        _output.Received(1).PageVisited(secondUri, pages[1].Links);
     }
 
     [Fact]
@@ -93,6 +98,9 @@ public class PageProcessorServiceTests
         _state.Succeeded.Should().ContainSingle().Which.Should().Be(successfulUri);
         _state.Failed.Should().ContainSingle().Which.Should().Be(failedUri);
         _state.Pending.Should().ContainSingle().Which.Should().Be(nextUri);
+        _output.Received(1).PageFailed(failedUri, Errors.NonSuccessCodeReceivedFromClient);
+        _output.Received(1).PageVisited(successfulUri, pages[1].Links);
+        _output.DidNotReceive().PageVisited(failedUri, Arg.Any<IReadOnlyCollection<string>>());
     }
 
     [Fact]

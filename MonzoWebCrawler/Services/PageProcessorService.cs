@@ -1,4 +1,5 @@
 using MonzoWebCrawler.Contracts;
+using MonzoWebCrawler.Output;
 using MonzoWebCrawler.Validation;
 
 namespace MonzoWebCrawler.Services;
@@ -8,7 +9,10 @@ public interface IPageProcessorService
     void ProcessPages(PageResult[] pages);
 }
 
-public class PageProcessorService(IUriValidator uriValidator, CrawlState state) : IPageProcessorService
+public class PageProcessorService(
+    IUriValidator uriValidator,
+    CrawlState state,
+    ICrawlOutput output) : IPageProcessorService
 {
     public void ProcessPages(PageResult[] pages)
     {
@@ -16,7 +20,7 @@ public class PageProcessorService(IUriValidator uriValidator, CrawlState state) 
         {
             if (page.IsSuccess) 
             {
-                Console.WriteLine($"RequestedUri visited: {page.RequestedUri} has {page.Links.Count} distinct links:");
+                output.PageVisited(page.RequestedUri, page.Links);
                 state.Discovered.Add(page.RequestedUri);
                 state.Succeeded.Add(page.RequestedUri);
                 ProcessLinks(page.Links);
@@ -24,22 +28,18 @@ public class PageProcessorService(IUriValidator uriValidator, CrawlState state) 
 
             else
             {
-                Console.WriteLine($"RequestedUri visted {page.RequestedUri} resulted in an Error: code {page.Error!.Code}, detail {page.Error.Detail} ");
+                output.PageFailed(page.RequestedUri, page.Error!);
                 state.Discovered.Add(page.RequestedUri);
                 state.Failed.Add(page.RequestedUri);
             }
         }
 
-        Console.WriteLine("---------------------------------------------------------");
-        Console.WriteLine("---------------------------------------------------------");
     }
 
     private void ProcessLinks(HashSet<string> pageLinks)
     {
         foreach (var link in pageLinks)
         {
-            Console.WriteLine($"\t {link}");
-
             var uri = uriValidator.ValidateUri(link);
 
             if ((uri != null) && (!state.Discovered.Contains(uri)))
